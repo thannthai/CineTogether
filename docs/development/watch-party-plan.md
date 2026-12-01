@@ -48,8 +48,9 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.1a Trạng thái hiệu lực của membership và việc chiếm chỗ (`MembershipRules`; DISCONNECTED quá hạn = EXPIRED, đúng
         hạn là hết). Commit `c47057a`.
   - [x] 1.1b Chọn Host kế nhiệm (`HostSuccession`): CONNECTED vào sớm nhất, hoà thì id nhỏ hơn (id so theo byte như PostgreSQL,
-        không dùng `UUID.compareTo`). Chưa commit.
-  - [ ] 1.1c Hạn của phòng (`RoomPolicy`): 4 giờ tối đa, 15 phút phòng rỗng, 30 giây giữ chỗ; "hạn nào tới trước" và lý do kết thúc.
+        không dùng `UUID.compareTo`). Commit `b8fb49e`.
+  - [x] 1.1c Hạn của phòng (`RoomPolicy`, `EndReason`): 4 giờ tối đa, 15 phút phòng rỗng, 30 giây giữ chỗ; "hạn nào tới trước" và lý do
+        kết thúc, hoà thì `MAX_LIFETIME`. Commit `feat(backend): decide when a room runs out of time`. Giá trị chưa đọc từ `application.yaml` (mục cấu hình của Giai đoạn 0 vẫn mở).
   - [ ] 1.1d Sinh mã mời bằng `SecureRandom` (≤64 ký tự).
 - [ ] 1.2 Entity + repository: `WatchRoom`, `RoomMembership`, `RoomPlaybackState`; `ddl-auto: validate` vẫn qua;
       Testcontainers `postgres:17`.
