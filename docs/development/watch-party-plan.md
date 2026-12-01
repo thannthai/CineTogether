@@ -1,0 +1,179 @@
+# Kế hoạch Watch Party (từ đầu đến hết)
+
+## Context
+
+Watch Alone đã xong và đã deploy. Phase tiếp theo trong `docs/development/progress.md` là Watch Party, gồm 4 milestone chưa
+làm: Room Management, Public Room Discovery & Preview, WebSocket & Synchronized Playback, Realtime Chat & Connection
+Recovery (cộng Integration Testing & Deployment ở cuối).
+
+Hiện trạng đã kiểm tra bằng code:
+- Tài liệu đầy đủ: `requirements.md` §3.3–3.8, `watch-party.md` §2–7, `api.md` §2.3, §2.4, §3, `database.md`.
+- Database: 4 bảng phòng đã có trong `V1__initial_schema.sql` (có đủ CHECK và index), chưa có entity.
+- Backend: chỉ có module `identity` và `catalog`. Chưa có module phòng, chưa có WebSocket.
+- Frontend: `features/party` chỉ có `/together` (mẫu) và `/rooms/:roomId` (mock, dữ liệu giả, chưa gọi API).
+
+Nguyên tắc xuyên suốt (từ `CLAUDE.md` và `watch-party.md`):
+- **Một engine chung** cho PRIVATE và PUBLIC. Visibility chỉ ảnh hưởng cách vào phòng (mã mời / roomId) và khám phá.
+- Mọi thao tác lên phòng đang có: **một transaction ngắn, khoá hàng `watch_rooms` trước** (`SELECT … FOR UPDATE`), rồi
+  kiểm hạn, chuẩn hoá hết hạn, kiểm quyền, áp dụng, commit, **sau đó mới broadcast** (§7.4). Create Room là ngoại lệ.
+- Gọi provider phim **ngoài transaction**.
+- TDD chọn lọc: viết test RED trước cho quy tắc nghiệp vụ và việc rủi ro cao (quyền, đồng thời, rò rỉ phòng riêng tư).
+- Mỗi bước nhỏ: dừng sau RED và sau GREEN, giải thích bằng tiếng Việt. Không commit; mình viết sẵn commit message.
+- Đổi hợp đồng API hay quy tắc nghiệp vụ thì hỏi trước khi sửa tài liệu. Cuối mỗi giai đoạn cập nhật `progress.md`.
+
+## Quyết định đã chốt (2026-12-01)
+
+Cả sáu quyết định dưới đây đã được bạn đồng ý; D2 là thay đổi phạm vi.
+
+| # | Quyết định | Đã chọn |
+|---|---|---|
+| D1 | Cấu trúc module | **Một module `watchparty`** (đủ chat bên trong, theo `architecture.md` §4), layout `application/ domain/ persistence/ web/` như `identity`, thêm `ws/`. Chỉ tách `messaging` nếu thấy cần. |
+| D2 | Camera/micro | **Đã chốt: làm thật**, thành Giai đoạn 7 (WebRTC, tín hiệu qua WebSocket sẵn có, STUN/TURN). Đây là thay đổi phạm vi: khi tới giai đoạn đó phải sửa `requirements.md` §7, `api.md` §3, `CLAUDE.md` (hỏi bạn trước khi sửa). Không chặn các giai đoạn 1 đến 6. |
+| D3 | Rate limit cho `/public-rooms` (429 `RATE_LIMITED`) | Bộ đếm cửa sổ cố định trong bộ nhớ, **không thêm thư viện** (một instance, theo `CLAUDE.md`). |
+| D4 | Sweeper (§8 `watch-party.md`) | `@Scheduled` mỗi 5 giây, dùng chung đường chuyển trạng thái có khoá với xử lý lười. |
+| D5 | Ngưỡng lệch phát (drift) | Bắt đầu 1,5 giây, chỉnh sau khi thử thật (đã ghi là quyết định mở). |
+| D6 | Validate `selection` | `catalog` mở ra một kiểu public ở package gốc (ví dụ kiểm tra movie/episode tồn tại), `watchparty` chỉ dùng kiểu đó. Giữ `ModularityTests` xanh. |
+
+## Checklist theo giai đoạn
+
+### Giai đoạn 0 — Chuẩn bị (nhỏ, 1 phiên)
+- [x] Chốt D1–D6 với bạn; ghi vào `progress.md`.
+- [ ] Đọc `api.md` §1.2 (danh sách mã lỗi) để dùng đúng `ROOM_NOT_FOUND`, `ROOM_ENDED`, `ROOM_FULL`, `HOST_ONLY`…
+- [ ] Tạo khung module `watchparty` (package rỗng), `ModularityTests` vẫn xanh.
+- [ ] Hằng số cấu hình qua `application.yaml`: sức chứa 6, giữ chỗ 30 giây, phòng rỗng 15 phút, tối đa 4 giờ.
+
+### Giai đoạn 1 — Room Management (REST) [milestone 3]
+Mỗi dòng là một bước nhỏ, theo thứ tự.
+- [ ] 1.1 Quy tắc thuần (unit test, không DB): `RoomPolicy` (hạn, "hết hạn nào trước"), trạng thái hiệu lực của membership
+      (DISCONNECTED quá hạn = EXPIRED), chọn Host kế nhiệm (vào sớm nhất, hoà thì id nhỏ hơn), sinh mã mời bằng
+      `SecureRandom` (≤64 ký tự).
+- [ ] 1.2 Entity + repository: `WatchRoom`, `RoomMembership`, `RoomPlaybackState`; `ddl-auto: validate` vẫn qua;
+      Testcontainers `postgres:17`.
+- [ ] 1.3 `POST /rooms`: tạo phòng + membership của người tạo (DISCONNECTED, giữ chỗ 30 giây) + playback state, **một
+      transaction**; `visibility` mặc định PRIVATE; `selection` tuỳ chọn, validate qua provider **trước** transaction.
+- [ ] 1.4 Khung thao tác có khoá: khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới trả `ROOM_ENDED`/410) → chuẩn
+      hoá hết hạn → thực thi. Test: phòng quá hạn bị kết thúc khi có thao tác, và việc từ chối không làm rollback ENDED.
+- [ ] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại
+      LEFT/EXPIRED/REMOVED (joined_at mới), kiểm sức chứa. **Test đồng thời**: nhiều người tranh chỗ cuối, chỉ một thắng
+      (lặp nhiều vòng như test upsert của `identity`).
+- [ ] 1.6 `GET /rooms/{roomId}` (snapshot): chỉ thành viên CONNECTED hoặc DISCONNECTED chưa hết hạn; `members` chỉ gồm slot
+      hợp lệ; `hostUserId` null khi chờ Host; kèm `serverTime`.
+- [ ] 1.7 `POST /rooms/{roomId}/leave`: ba trường hợp A/B/C của Host (chuyển Host / chờ Host / kết thúc `LAST_MEMBER_LEFT`)
+      và thành viên thường.
+- [ ] 1.8 `POST .../transfer-host`, `POST .../members/{id}/kick` (Host không tự kick), `POST .../end`; cả ba yêu cầu Host
+      **đang CONNECTED**. Test quyền (người không phải Host bị `HOST_ONLY`/403).
+- [ ] 1.9 Bảo mật: mọi `/rooms/**` cần token; thêm `RoomAccessRulesTests` (mẫu `CatalogAccessRulesTests`); lỗi trả
+      `problem+json`.
+- [ ] 1.10 Cập nhật `progress.md`, `setup.md` nếu cần; `./gradlew test` xanh. Tích milestone 3 khi đã kiểm.
+
+### Giai đoạn 2 — Public Room Discovery & Preview [milestone 4]
+- [ ] 2.1 `POST /rooms/join` bằng `roomId`: chỉ PUBLIC; PRIVATE hoặc không tồn tại đều `404 ROOM_NOT_FOUND`
+      (không phân biệt được); hết hạn `410`.
+- [ ] 2.2 `GET /public-rooms/{roomId}` (không cần đăng nhập, không khoá): DTO **whitelist**
+      (`roomId, hostDisplayName, selection, participantCount, capacity, available, createdAt`). Quy tắc
+      `hostDisplayName`: null khi chờ Host hoặc Host đã quá hạn giữ chỗ, tính theo thời gian hiện tại.
+- [ ] 2.3 `GET /public-rooms` (phân trang `page/size≤50`, mới nhất trước): chỉ PUBLIC, ACTIVE, còn hạn, `participantCount ≥ 1`.
+- [ ] 2.4 **Test rò rỉ (rủi ro cao):** không bao giờ lộ phòng PRIVATE, `inviteCode`, userId, membershipId, tên thành viên;
+      phòng đã ENDED hoặc quá hạn không xuất hiện dù sweeper chưa chạy; Host hết hạn không lộ tên.
+- [ ] 2.5 Rate limit `429 RATE_LIMITED` cho hai endpoint công khai (D3).
+- [ ] 2.6 Frontend: nối `/together` với API thật (thay `mockRooms`), xem trước phòng, nút "Vào phòng" (đăng nhập rồi quay
+      lại đúng phòng).
+- [ ] 2.7 Cập nhật `progress.md`. Tích milestone 4.
+
+### Giai đoạn 3 — WebSocket & Synchronized Playback [milestone 5]
+- [ ] 3.1 Cấu hình WebSocket native tại `/ws/rooms/{roomId}`; **giới hạn origin** (đang là blocker trong `progress.md`),
+      kích thước tin nhắn tối đa.
+- [ ] 3.2 Sổ kết nối trong bộ nhớ (`connection_id` ↔ session); `AUTH` là tin đầu tiên; sai thì đóng socket, không lộ dữ liệu.
+      Dùng lại bộ giải mã JWT Supabase đã cấu hình (cùng kiểm issuer/audience).
+- [ ] 3.3 Giao dịch gắn kết nối (attach, dưới khoá phòng): đặt CONNECTED + `connection_id` mới, xoá hạn giữ chỗ và
+      `empty_since`, **nếu phòng đang chờ Host thì người này thành Host** (một người thắng). Gửi `ROOM_SNAPSHOT`.
+      Test đồng thời: hai người attach cùng lúc, chỉ một làm Host.
+- [ ] 3.4 Thay thế kết nối (cùng người, thiết bị khác): kết nối cũ nhận `SESSION_REPLACED`; tin ngắt kết nối muộn của
+      kết nối cũ **không** đánh dấu kết nối mới là DISCONNECTED (so khớp `connection_id`).
+- [ ] 3.5 `STATE_REQUEST` → `ROOM_SNAPSHOT`.
+- [ ] 3.6 `PLAYBACK_COMMAND` (`SELECT`, `PLAY`, `PAUSE`, `SEEK`) chỉ cho Host đang CONNECTED với đúng kết nối; kiểm
+      `expectedVersion` (`STALE_PLAYBACK_VERSION`); `SELECT` validate provider **trước** transaction rồi kiểm lại dưới khoá;
+      version tăng đúng một lần; `SELECT` đặt PAUSED ở 0.
+- [ ] 3.7 Broadcast **sau commit**: `PLAYBACK_UPDATED`, `COMMAND_ACK`, `ERROR`. Nối `ROOM_CHANGED` / `ROOM_ENDED` /
+      `MEMBER_KICKED` vào các thao tác ở Giai đoạn 1 (kick đóng socket của người bị mời ra).
+- [ ] 3.8 Token hết hạn: `AUTH` mới trên cùng socket để gia hạn, không thì đóng; ping/idle phát hiện kết nối chết.
+- [ ] 3.9 Test: Host-only, lệnh quá cũ bị bỏ, người bị kick/thay thế không gửi được lệnh, phòng kết thúc từ chối lệnh.
+- [ ] 3.10 Cập nhật `progress.md`. Tích milestone 5 (phần backend; phần phát đồng bộ ở trình duyệt xem Giai đoạn 5).
+
+### Giai đoạn 4 — Chat & Connection Recovery [milestone 6]
+- [ ] 4.1 `CHAT_SEND`: văn bản thuần, không rỗng, ≤1000 ký tự, chỉ thành viên CONNECTED; lưu rồi broadcast `CHAT_MESSAGE`;
+      không đổi version playback.
+- [ ] 4.2 `GET /rooms/{roomId}/messages?limit=50` (mới nhất, đúng thứ tự thời gian, tên người gửi hiện tại); không truy cập
+      được sau khi phòng ENDED.
+- [ ] 4.3 Sweeper `@Scheduled` (D4) dùng chung đường chuyển trạng thái có khoá: DISCONNECTED quá hạn → EXPIRED (+ chuyển
+      Host hoặc chờ Host), `EMPTY_TIMEOUT`, `MAX_LIFETIME`. Test: bộ hẹn giờ cũ **không** đóng phòng sau khi mọi người đã
+      kết nối lại (kiểm lại trạng thái hiện tại).
+- [ ] 4.4 Khởi động lại backend (§3 "Startup Recovery"): chuyển CONNECTED → DISCONNECTED (giữ chỗ 30 giây, xoá
+      `connection_id`), đặt `empty_since` khi cần, trước khi nhận WebSocket. Test bằng cách khởi động lại context.
+- [ ] 4.5 Xoá tin nhắn trong 24 giờ sau khi phòng kết thúc (job dọn dẹp).
+- [ ] 4.6 Test các tình huống đua trong bảng `watch-party.md` §7.2 (leave / reconnect / transfer / expiry).
+- [ ] 4.7 Cập nhật `progress.md`. Tích milestone 6.
+
+### Giai đoạn 5 — Nối frontend vào backend thật
+- [ ] 5.1 `features/party/api`: REST (tạo, vào, snapshot, tin nhắn, leave, transfer, kick, end) bằng client có token
+      (`apiGetAuth`/`apiPatchAuth` là mẫu; thêm POST).
+- [ ] 5.2 Hook `useRoomSocket` (trong `hooks/`): kết nối, `AUTH`, gửi `requestId`, nhận sự kiện, tự kết nối lại có backoff,
+      dùng snapshot để khôi phục.
+- [ ] 5.3 Tạo phòng (chọn PRIVATE/PUBLIC, chọn phim) và đường `/join/:inviteCode` (giữ đích sau đăng nhập).
+- [ ] 5.4 `RoomPage`: thay `mockRoom` bằng dữ liệu thật; dùng lại `Player` của `features/watch` **qua `index.ts`**
+      (cần export thêm); đồng bộ phát theo trạng thái gốc (vị trí kỳ vọng = vị trí gốc + thời gian trôi), sửa lệch
+      theo ngưỡng (D5), xử lý autoplay bị chặn, buffer không dừng cả phòng.
+- [ ] 5.5 Chat thật, danh sách thành viên thật, Host: Đổi phim (`SELECT`), chuyển Host, mời ra, dialog Host rời (FR-ROOM-07).
+- [ ] 5.6 Các trạng thái đã vẽ: đang tải, đang đồng bộ, mất kết nối, phòng đầy, kết thúc, bị kick, phiên bị thay thế.
+- [ ] 5.7 Camera/micro: tạm ẩn cho tới Giai đoạn 7. Giữ test `lib/` thuần (parse, đồng bộ, thời gian) viết trước.
+
+### Giai đoạn 6 — Integration Testing & Deployment [milestone 8]
+- [ ] 6.1 Test tích hợp nhiều client (Testcontainers + WebSocket thật): tạo → vào → đồng bộ → chat → kick → Host rời → kết thúc.
+- [ ] 6.2 Kiểm tải nhẹ phòng 6 người; kiểm thời gian chờ (ngưỡng drift, ping/idle) và chốt giá trị.
+- [ ] 6.3 Deploy: Render hỗ trợ WebSocket (`wss`), cấu hình origin cho miền Vercel, kiểm instance ngủ/đánh thức
+      (UptimeRobot giữ thức), biến môi trường mới.
+- [ ] 6.4 Đối chiếu từng mục "MVP Acceptance Criteria" (`requirements.md` §6) bằng tay trên bản deploy.
+- [ ] 6.5 Cập nhật toàn bộ tài liệu (`api.md`, `watch-party.md` nếu thực tế khác thiết kế), `setup.md`, `progress.md`.
+
+### Giai đoạn 7 — Camera & micro (WebRTC) [thay đổi phạm vi, làm sau khi lõi chạy ổn]
+- [ ] 7.0 Chốt phạm vi và sửa tài liệu: `requirements.md` §7 (bỏ khỏi "ngoài MVP"), thêm FR mới, `api.md` §3 (tin nhắn tín hiệu),
+      `architecture.md`, `CLAUDE.md`. Hỏi bạn trước khi sửa.
+- [ ] 7.1 Chọn kiểu kết nối: **mesh** (mỗi người nối trực tiếp với từng người còn lại, tối đa 5 kết nối/người với phòng 6 người),
+      không dùng máy chủ media. Không thêm thư viện nếu API trình duyệt đủ dùng.
+- [ ] 7.2 Tín hiệu qua WebSocket sẵn có: các tin kiểu `RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE` gửi tới một thành viên cụ thể; backend
+      chỉ chuyển tiếp cho thành viên CONNECTED cùng phòng, kiểm quyền và kích thước, không giữ media.
+- [ ] 7.3 Trạng thái bật/tắt micro, camera: tạm thời (trong bộ nhớ, phát qua `ROOM_CHANGED` hoặc tin riêng), **không** lưu database.
+- [ ] 7.4 STUN công cộng; TURN cho mạng chặn P2P (cần chọn dịch vụ và quản lý khoá, không đưa khoá vào frontend dạng cố định).
+- [ ] 7.5 Frontend: `getUserMedia` (cần HTTPS, đã có), `useRoomMedia` hook, nối thẻ camera và các nút micro/camera của mock; xử lý từ chối quyền,
+      rời phòng/kick/thay thế phiên thì đóng kết nối, đổi thiết bị.
+- [ ] 7.6 Test: logic thuần (quy tắc ai nối với ai, trạng thái) bằng unit test; kiểm bằng tay hai đến ba trình duyệt, cả mạng khác nhau.
+- [ ] 7.7 Cập nhật `progress.md`, `setup.md`.
+
+## File chính
+
+Backend (mới, package `com.thanh.cinetogether.watchparty`): `domain/` (quy tắc thuần), `application/` (thao tác có khoá),
+`persistence/` (entity + repository), `web/` (controller REST + exception handler), `ws/` (handler, sổ kết nối).
+Sửa: `config/SecurityConfig.java` (quy tắc `/rooms/**`, `/public-rooms/**`, WebSocket origin),
+`config/GlobalExceptionHandler.java` (mã lỗi phòng), `application.yaml` (hằng số).
+
+Dùng lại (đã có): bean `Clock` (`identity`), mẫu `ProfileProvisioner`/upsert đồng thời, `ProblemJsonAuthenticationEntryPoint`,
+`FakeProviderServer` (test provider), cấu hình Testcontainers của test persistence, `ModularityTests`,
+`CatalogAccessRulesTests` (mẫu cho test quyền).
+
+Frontend: `features/party/{api,hooks,components,pages,lib}`; sửa `features/party/index.ts`, `features/watch/index.ts`
+(export Player), `app/router.tsx` (`/join/:inviteCode`), `shared/lib` (POST có token).
+
+## Kiểm chứng
+
+- Mỗi bước: chạy test RED, rồi GREEN, rồi refactor; `./gradlew test` xanh (hiện 231 test) và `npm run lint && npm test && npm run build` (hiện 157 test).
+- Từng giai đoạn: chạy backend thật với Supabase token thật và `curl`/IntelliJ HTTP (`backend/http/*.http`) cho REST; hai trình duyệt
+  (hoặc hai profile) cho WebSocket, đồng bộ, chat, kick, Host rời, mất kết nối/khôi phục.
+- Rủi ro cao cần test tự động riêng: tranh slot cuối, hai người cùng thành Host, rò rỉ phòng riêng tư, lệnh Host từ kết nối
+  cũ, bộ hẹn giờ cũ đóng nhầm phòng.
+- Cuối cùng: đối chiếu `requirements.md` §6 trên bản deploy.
+
+## Câu hỏi để bạn tự kiểm tra (mỗi giai đoạn sẽ có thêm)
+
+1. Vì sao khoá hàng `watch_rooms` trước, và vì sao broadcast phải sau commit?
+2. Vì sao REST Join không bao giờ làm người ta thành Host?
+3. Vì sao việc từ chối thao tác trên phòng hết hạn không được ném lỗi trong chính transaction đã ghi ENDED?

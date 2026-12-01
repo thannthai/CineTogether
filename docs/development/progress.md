@@ -288,6 +288,28 @@ about 24 to 25 frames per second, with no dropped frames and about 140 s buffere
 from the source. KKPhim has no intro markers, no cast photos and no search by actor name; its search ignores accents and matches
 titles only.
 
+Watch Party room screen mock (done 2026-12-01, `/rooms/:roomId`, outside the site layout; `npm run lint`, `npm test` 155
+tests and `npm run build` pass; looked at in Chrome on a wide screen only): UI with sample data in `features/party`, no
+backend and no WebSocket. Figma credits ran out, so this mock in code is the visual reference for the room. Contents: compact
+one-line header (name, PRIVATE/PUBLIC, online count, invite popover with copy, leave), the player picture (a sync pill only
+while out of sync), one bar under it (poster, "Đang chiếu" title, Host-only "Đổi phim", own microphone and camera; no speaker
+button, the movie volume stays in the player), camera tiles (the tile area scrolls on its own; no pin button, rooms hold 6 to 8), a side panel with Chat and People tabs (Meet style chat), the
+Host-only "Đổi phim" dialog (search, pick, episodes, confirmation for the whole room) and the Host leave dialog of FR-ROOM-07.
+In development a small bar switches role, state (loading, syncing, reconnecting, full, ended) and empty chat; the same values
+work as `?role=viewer&state=full&chat=empty`. Decisions: camera and microphone were kept at the user's request although
+`CLAUDE.md` lists voice and camera as out of scope; they are drawn only, with no WebRTC, no API field and no backend, and the
+scope decision must be settled before any real work on them. Only the Host can play, pause and seek (`PLAYBACK_COMMAND` is
+Host-only); a viewer sees "Host đang điều khiển". No "my rooms" list: rooms live at most 4 hours, history is out of the MVP,
+and a lapsed member needs the invitation again. Not checked: the phone and tablet layouts (the bottom sheet and the tile strip)
+and the full-room and ended states by eye.
+
+Watch Party plan (agreed 2026-12-01): the full phase-by-phase checklist is `docs/development/watch-party-plan.md`. Decisions:
+one `watchparty` module (chat inside it); camera and microphone will be built for real as the last phase (WebRTC mesh, signalling
+over the room WebSocket, STUN/TURN), which changes the scope, so `requirements.md` §7, `api.md` §3 and `CLAUDE.md` are to be
+updated, with the user's approval, when that phase starts; an in-memory counter for the public endpoints' rate limit; a 5 second
+sweeper for deadlines; a 1.5 second drift threshold to start with, tuned by testing; `catalog` exposes a small public check for a
+movie and episode. Next: phase 0 and step 1.1 (pure rules, test first). Nothing of the plan is implemented yet.
+
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
 show; the theme cover cards pick a recently updated movie of this year, not the best known one.
