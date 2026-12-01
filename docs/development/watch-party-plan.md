@@ -44,14 +44,14 @@ Cả sáu quyết định dưới đây đã được bạn đồng ý; D2 là t
 
 ### Giai đoạn 1 — Room Management (REST) [milestone 3]
 Mỗi dòng là một bước nhỏ, theo thứ tự.
-- [ ] 1.1 Quy tắc thuần (unit test, không DB), tách nhỏ:
+- [x] 1.1 Quy tắc thuần (unit test, không DB), tách nhỏ:
   - [x] 1.1a Trạng thái hiệu lực của membership và việc chiếm chỗ (`MembershipRules`; DISCONNECTED quá hạn = EXPIRED, đúng
         hạn là hết). Commit `c47057a`.
   - [x] 1.1b Chọn Host kế nhiệm (`HostSuccession`): CONNECTED vào sớm nhất, hoà thì id nhỏ hơn (id so theo byte như PostgreSQL,
         không dùng `UUID.compareTo`). Commit `b8fb49e`.
   - [x] 1.1c Hạn của phòng (`RoomPolicy`, `EndReason`): 4 giờ tối đa, 15 phút phòng rỗng, 30 giây giữ chỗ; "hạn nào tới trước" và lý do
         kết thúc, hoà thì `MAX_LIFETIME`. Commit `feat(backend): decide when a room runs out of time`. Giá trị chưa đọc từ `application.yaml` (mục cấu hình của Giai đoạn 0 vẫn mở).
-  - [ ] 1.1d Sinh mã mời bằng `SecureRandom` (≤64 ký tự).
+  - [x] 1.1d Sinh mã mời (`InviteCodes`): 16 byte từ `SecureRandom`, Base64 URL-safe không đệm, 22 ký tự. Commit `feat(backend): generate unguessable invitation codes`.
 - [ ] 1.2 Entity + repository: `WatchRoom`, `RoomMembership`, `RoomPlaybackState`; `ddl-auto: validate` vẫn qua;
       Testcontainers `postgres:17`.
 - [ ] 1.3 `POST /rooms`: tạo phòng + membership của người tạo (DISCONNECTED, giữ chỗ 30 giây) + playback state, **một
