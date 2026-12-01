@@ -1,0 +1,348 @@
+.party-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  font-weight: 900;
+  color: var(--sticker-text);
+  border-radius: 50%;
+}
+
+.room-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.side-grab {
+  display: none;
+}
+
+.side-tiles {
+  display: grid;
+  max-height: 256px;
+  padding-right: 2px;
+  overflow-y: auto;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tile {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--media-bg);
+  border-radius: 14px;
+}
+
+.tile.offline {
+  opacity: 0.7;
+}
+
+.tile-video,
+.tile-off {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+/* A sample picture stands in for the live camera. */
+.tile-video {
+  background: linear-gradient(150deg, var(--tone), var(--media-bg) 130%);
+}
+
+.tile-off {
+  background: var(--surface-soft);
+}
+
+.tile-label {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  max-width: calc(100% - 40px);
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--on-image);
+  background: rgba(var(--scrim-rgb), 0.62);
+  border-radius: 999px;
+}
+
+.tile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-mic {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--on-image);
+  background: rgba(var(--scrim-rgb), 0.62);
+  border-radius: 50%;
+}
+
+.tile-mic.muted {
+  background: var(--error-text);
+}
+
+.tile-status {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--warning-text);
+  background: var(--warning-bg);
+  border-radius: 999px;
+}
+
+.side-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-soft);
+  border-radius: 999px;
+}
+
+.side-tabs button {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-muted);
+  border-radius: 999px;
+}
+
+.side-tabs button.active {
+  color: var(--primary-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.side-count {
+  margin-left: 4px;
+  font-size: 10px;
+}
+
+/* Chat in the style of Google Meet: the name and the time above the text, no bubbles. */
+.chat-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 6px 4px;
+  overflow-y: auto;
+}
+
+.chat-meta {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+
+.chat-meta time {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.chat-msg p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.chat-msg.mine .chat-meta strong {
+  color: var(--primary-strong);
+}
+
+.chat-msg.mine p {
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 12px;
+  background: var(--primary-soft);
+  border-radius: 14px;
+}
+
+.chat-form {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 6px 4px 4px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+
+.chat-form:focus-within {
+  border-color: var(--focus);
+  box-shadow: var(--ring);
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  outline: 0;
+}
+
+.icon-btn.send {
+  color: var(--primary-strong);
+}
+
+.icon-btn.send:disabled {
+  color: var(--text-muted);
+  opacity: 0.5;
+}
+
+.chat-empty {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.chat-empty span {
+  font-size: 30px;
+}
+
+.people-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.people-note {
+  padding: 2px 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 6px;
+  border-radius: 14px;
+}
+
+.person:hover {
+  background: var(--surface-soft);
+}
+
+.person-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.person-info span,
+.person-you {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.person-mic.muted {
+  color: var(--error-text);
+}
+
+.person-actions {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  padding-left: 46px;
+}
+
+.chip-btn {
+  padding: 4px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+}
+
+.chip-btn:hover {
+  background: var(--primary-soft);
+}
+
+.chip-btn.danger {
+  color: var(--error-text);
+  border-color: var(--error-border);
+}
+
+/* Small screens: the panel is a bottom sheet, the tiles are the strip under the controls. */
+@media (max-width: 900px) {
+  .room-side {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 25;
+    height: min(72dvh, 560px);
+    border-radius: 24px 24px 0 0;
+    transform: translateY(105%);
+    transition: transform 0.25s ease;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .room-side.open {
+    transform: none;
+  }
+
+  .side-grab {
+    display: grid;
+    place-items: center;
+    padding: 2px 0 6px;
+  }
+
+  .side-grab span {
+    width: 44px;
+    height: 5px;
+    background: var(--border-strong);
+    border-radius: 999px;
+  }
+
+  .side-tiles {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-side {
+    transition: none;
+  }
+}

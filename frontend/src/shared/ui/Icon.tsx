@@ -83,6 +83,49 @@ const paths = {
       <path d="M12 11v6m0-10v1" />
     </>
   ),
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </>
+  ),
+  micOff: (
+    <>
+      <path d="M3 3l18 18" />
+      <path d="M9 9v2a3 3 0 0 0 5 2.2M15 10.5V6a3 3 0 0 0-5.7-1.3" />
+      <path d="M5 11a7 7 0 0 0 11.5 5.3M19 11a7 7 0 0 1-.6 2.8M12 18v3" />
+    </>
+  ),
+  camera: (
+    <>
+      <rect x="2" y="6" width="14" height="12" rx="3" />
+      <path d="m16 10 6-3v10l-6-3" />
+    </>
+  ),
+  cameraOff: (
+    <>
+      <path d="M3 3l18 18" />
+      <path d="M7 6h6a3 3 0 0 1 3 3v3m0 3a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 1.5-2.6" />
+      <path d="m16 10 6-3v10l-4-2" />
+    </>
+  ),
+  chat: <path d="M4 5h16v11H9l-5 4V5Z" />,
+  send: <path d="M3 11 21 3l-8 18-2-8-8-2Z" />,
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 14a5 5 0 0 0 8 0M9 9.5v.5m6-.5v.5" />
+    </>
+  ),
+  check: <path d="m5 12 5 5 9-10" />,
+  swap: <path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4" />,
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.3" />
+      <circle cx="12" cy="12" r="1.3" />
+      <circle cx="19" cy="12" r="1.3" />
+    </>
+  ),
   sun: (
     <>
       <circle cx="12" cy="12" r="4.2" />

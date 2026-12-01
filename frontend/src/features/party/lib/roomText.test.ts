@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MockRoom } from './mockRooms'
-import { joinNote, movieLine } from './roomText'
+import { demoRoomPath, joinNote, movieLine } from './roomText'
 
 const room = (patch: Partial<MockRoom> = {}, movie: Partial<MockRoom['movie']> = {}): MockRoom => ({
   id: 'r',
@@ -32,5 +32,16 @@ describe('joinNote', () => {
     expect(joinNote(room({ available: false }))).toBe('Phòng đã đầy')
     expect(joinNote(room({ status: 'ended', available: false }))).toBe('Phòng đã kết thúc')
     expect(joinNote(room({ status: 'upcoming' }))).toBe('Còn chỗ tham gia')
+  })
+})
+
+describe('demoRoomPath', () => {
+  it('opens the demo room for a room with free places', () => {
+    expect(demoRoomPath(room())).toBe('/rooms/demo')
+  })
+
+  it('shows the full state for a full room and the ended state for an ended one', () => {
+    expect(demoRoomPath(room({ available: false }))).toBe('/rooms/demo?state=full')
+    expect(demoRoomPath(room({ status: 'ended', available: false }))).toBe('/rooms/demo?state=ended')
   })
 })

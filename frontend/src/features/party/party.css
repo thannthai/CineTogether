@@ -1,3 +1,10 @@
 /* Watch Together styles. Imported in the order the rules had in one stylesheet. */
 @import './components/WatchTogetherStrip.css';
 @import './pages/WatchTogetherPage.css';
+@import './components/RoomHeader.css';
+@import './components/RoomPlayer.css';
+@import './components/MediaBar.css';
+@import './components/NowPlayingBar.css';
+@import './components/RoomSidebar.css';
+@import './components/ChangeMovieModal.css';
+@import './pages/RoomPage.css';

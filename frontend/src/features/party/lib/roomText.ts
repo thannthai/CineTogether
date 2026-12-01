@@ -10,3 +10,9 @@ export function joinNote(room: MockRoom): string {
   if (room.status === 'ended') return 'Phòng đã kết thúc'
   return room.available ? 'Còn chỗ tham gia' : 'Phòng đã đầy'
 }
+
+// Where a sample room card leads: the demo room, in the state the card shows. There is no real room to open yet.
+export function demoRoomPath(room: MockRoom): string {
+  if (room.status === 'ended') return '/rooms/demo?state=ended'
+  return room.available ? '/rooms/demo' : '/rooms/demo?state=full'
+}

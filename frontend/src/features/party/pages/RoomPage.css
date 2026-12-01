@@ -1,0 +1,161 @@
+/* The room screen fills the window; the chat scrolls on its own and the page does not. */
+.room {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.party-room-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 16px;
+}
+
+.room-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.room-strip {
+  display: none;
+}
+
+.room-banner {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 20px 12px;
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 14px;
+}
+
+.room-banner.warn {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.room-blocked {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 20px;
+}
+
+.blocked-card {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  max-width: 420px;
+  padding: 36px 30px;
+  text-align: center;
+  background: var(--surface);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+
+.blocked-art {
+  font-size: 40px;
+}
+
+.blocked-card h2 {
+  font-size: 22px;
+}
+
+.blocked-card p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+.room .dialog-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.room .dialog-actions.stack {
+  flex-direction: column;
+}
+
+/* Development helper: switches the sample state. Not rendered in a production build. */
+.room-preview {
+  position: fixed;
+  bottom: 12px;
+  left: 12px;
+  z-index: 30;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+}
+
+.room-preview select {
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+@media (max-width: 1100px) {
+  .party-room-body {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 900px) {
+  .room {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .party-room-body {
+    display: block;
+    padding: 0 12px 16px;
+  }
+
+  .room-stage {
+    overflow: visible;
+  }
+
+  .room-banner {
+    margin-inline: 12px;
+  }
+
+  .room-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+  }
+
+  .room-strip .tile {
+    flex: 0 0 112px;
+    scroll-snap-align: start;
+  }
+
+  .room-preview {
+    bottom: 70px;
+  }
+}

@@ -1,0 +1,54 @@
+.media-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.media-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+}
+
+.media-btn:hover {
+  background: var(--primary-soft);
+}
+
+/* Off is obvious without reading the icon: a filled warm red. */
+.media-btn.off {
+  color: var(--error-text);
+  background: var(--error-bg);
+  border-color: var(--error-border);
+}
+
+.media-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: 999px;
+}
+
+.only-small {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .only-small {
+    display: grid;
+  }
+}

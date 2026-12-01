@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { errorMessage } from '../../../shared/lib/apiError'
 import { useAsync } from '../../../shared/lib/useAsync'
 import { Icon } from '../../../shared/ui/Icon'
@@ -6,7 +7,7 @@ import { useSoon } from '../../../shared/ui/soonContext'
 import { browseMovies, getMovieCached } from '../../catalog'
 import { mockRooms, type RoomStatus } from '../lib/mockRooms'
 import { filterRooms, type RoomTab } from '../lib/roomFilter'
-import { joinNote, movieLine } from '../lib/roomText'
+import { demoRoomPath, joinNote, movieLine } from '../lib/roomText'
 import '../party.css'
 
 const TABS: { key: RoomTab; label: string }[] = [
@@ -20,6 +21,7 @@ const STATUS_LABEL: Record<RoomStatus, string> = { live: 'Đang xem', upcoming: 
 // Watch Together is announced, not built: every action opens the "coming soon" dialog and the rooms are samples.
 export function WatchTogetherPage() {
   const openSoon = useSoon()
+  const navigate = useNavigate()
   const [tab, setTab] = useState<RoomTab>('all')
   const [query, setQuery] = useState('')
   // The sample rooms play real movies; the wide cover is the movie's landscape image, which only its detail has.
@@ -94,7 +96,7 @@ export function WatchTogetherPage() {
           ) : (
             <div className="room-grid">
               {rooms.map((room) => (
-                <button key={room.id} className={`room-card ${room.status}`} onClick={openSoon}>
+                <button key={room.id} className={`room-card ${room.status}`} onClick={() => navigate(demoRoomPath(room))}>
                   <span className="room-cover">
                     {(movies.data.covers.get(room.movie.movieId) ?? room.movie.posterUrl) && (
                       <img src={movies.data.covers.get(room.movie.movieId) ?? room.movie.posterUrl ?? ''} alt="" loading="lazy" />

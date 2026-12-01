@@ -1,0 +1,167 @@
+/* The screen stays dark in both themes, like the player of the Watch Alone page. */
+.room-screen {
+  position: relative;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100dvh - 190px);
+  min-height: 220px;
+  overflow: hidden;
+  color: var(--on-image);
+  background: var(--media-bg);
+  border: 1.5px solid var(--border);
+  border-radius: 26px;
+  box-shadow: var(--shadow-lg);
+}
+
+.room-screen:fullscreen {
+  max-height: none;
+  border-radius: 0;
+}
+
+.screen-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  text-align: center;
+  background: linear-gradient(160deg, rgba(var(--scrim-rgb), 0.25), rgba(var(--scrim-rgb), 0.85)), var(--tone, var(--media-bg));
+}
+
+.screen-art strong {
+  font-size: clamp(22px, 4vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.screen-art span {
+  font-size: 13px;
+  color: var(--on-image-muted);
+}
+
+.party-tone-pink { --tone: var(--accent-pink); }
+.party-tone-lavender { --tone: var(--accent-lavender); }
+.party-tone-sky { --tone: var(--accent-sky); }
+.party-tone-peach { --tone: var(--accent-peach); }
+.party-tone-butter { --tone: var(--accent-butter); }
+
+.sync-pill {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(var(--scrim-rgb), 0.62);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  background: #8fe3b0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(143, 227, 176, 0.3);
+}
+
+.sync-pill.syncing .sync-dot {
+  background: var(--accent-butter);
+  box-shadow: 0 0 0 3px rgba(255, 224, 138, 0.3);
+  animation: room-pulse 1s ease-in-out infinite;
+}
+
+.screen-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  background: rgba(var(--scrim-rgb), 0.55);
+}
+
+.party-spinner {
+  width: 38px;
+  height: 38px;
+  border: 4px solid rgba(255, 255, 255, 0.28);
+  border-top-color: var(--accent-pink);
+  border-radius: 50%;
+  animation: room-spin 0.9s linear infinite;
+}
+
+.screen-controls {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 28px 16px 10px;
+  background: linear-gradient(to top, rgba(var(--scrim-rgb), 0.85), transparent);
+}
+
+.screen-seek {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+}
+
+.screen-seek span {
+  display: block;
+  height: 100%;
+  background: var(--accent-pink);
+  border-radius: 999px;
+}
+
+.screen-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.icon-btn.on-dark {
+  color: var(--on-image);
+}
+
+.icon-btn.on-dark:hover {
+  color: var(--on-image);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.screen-time {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--on-image-muted);
+}
+
+.screen-lock {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--on-image-muted);
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+.push {
+  margin-left: auto;
+}
+
+@keyframes room-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes room-pulse {
+  50% { opacity: 0.35; }
+}
+
+@media (max-width: 900px) {
+  .room-screen {
+    max-height: none;
+    border-radius: 18px;
+  }
+}
