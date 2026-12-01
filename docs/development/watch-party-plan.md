@@ -39,14 +39,18 @@ Cả sáu quyết định dưới đây đã được bạn đồng ý; D2 là t
 ### Giai đoạn 0 — Chuẩn bị (nhỏ, 1 phiên)
 - [x] Chốt D1–D6 với bạn; ghi vào `progress.md`.
 - [ ] Đọc `api.md` §1.2 (danh sách mã lỗi) để dùng đúng `ROOM_NOT_FOUND`, `ROOM_ENDED`, `ROOM_FULL`, `HOST_ONLY`…
-- [ ] Tạo khung module `watchparty` (package rỗng), `ModularityTests` vẫn xanh.
+- [x] Tạo khung module `watchparty` (package rỗng), `ModularityTests` vẫn xanh. (Đã có `watchparty/domain`; toàn bộ 238 test xanh.)
 - [ ] Hằng số cấu hình qua `application.yaml`: sức chứa 6, giữ chỗ 30 giây, phòng rỗng 15 phút, tối đa 4 giờ.
 
 ### Giai đoạn 1 — Room Management (REST) [milestone 3]
 Mỗi dòng là một bước nhỏ, theo thứ tự.
-- [ ] 1.1 Quy tắc thuần (unit test, không DB): `RoomPolicy` (hạn, "hết hạn nào trước"), trạng thái hiệu lực của membership
-      (DISCONNECTED quá hạn = EXPIRED), chọn Host kế nhiệm (vào sớm nhất, hoà thì id nhỏ hơn), sinh mã mời bằng
-      `SecureRandom` (≤64 ký tự).
+- [ ] 1.1 Quy tắc thuần (unit test, không DB), tách nhỏ:
+  - [x] 1.1a Trạng thái hiệu lực của membership và việc chiếm chỗ (`MembershipRules`; DISCONNECTED quá hạn = EXPIRED, đúng
+        hạn là hết). Commit `c47057a`.
+  - [x] 1.1b Chọn Host kế nhiệm (`HostSuccession`): CONNECTED vào sớm nhất, hoà thì id nhỏ hơn (id so theo byte như PostgreSQL,
+        không dùng `UUID.compareTo`). Chưa commit.
+  - [ ] 1.1c Hạn của phòng (`RoomPolicy`): 4 giờ tối đa, 15 phút phòng rỗng, 30 giây giữ chỗ; "hạn nào tới trước" và lý do kết thúc.
+  - [ ] 1.1d Sinh mã mời bằng `SecureRandom` (≤64 ký tự).
 - [ ] 1.2 Entity + repository: `WatchRoom`, `RoomMembership`, `RoomPlaybackState`; `ddl-auto: validate` vẫn qua;
       Testcontainers `postgres:17`.
 - [ ] 1.3 `POST /rooms`: tạo phòng + membership của người tạo (DISCONNECTED, giữ chỗ 30 giây) + playback state, **một
