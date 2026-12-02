@@ -1,0 +1,67 @@
+package com.thanh.cinetogether.watchparty.persistence;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import com.thanh.cinetogether.watchparty.domain.MembershipStatus;
+import com.thanh.cinetogether.watchparty.domain.RoomPolicy;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "room_memberships")
+public class RoomMembership {
+
+    @Id
+    private UUID id;
+
+    @Column(name = "room_id", nullable = false)
+    private UUID roomId;
+
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private MembershipStatus status;
+
+    @Column(name = "joined_at", nullable = false)
+    private Instant joinedAt;
+
+    @Column(name = "status_changed_at", nullable = false)
+    private Instant statusChangedAt;
+
+    // Set only while CONNECTED: identifies the one connection allowed to act for this member.
+    @Column(name = "connection_id")
+    private UUID connectionId;
+
+    // Set only while DISCONNECTED: the reserved slot lasts until this moment.
+    @Column(name = "reconnect_deadline_at")
+    private Instant reconnectDeadlineAt;
+
+    protected RoomMembership() {
+    }
+
+    // A slot reserved for a user who created or joined the room but has not connected yet.
+    public static RoomMembership reserve(UUID id, UUID roomId, UUID userId, Instant now, RoomPolicy policy) {
+        RoomMembership membership = new RoomMembership();
+        membership.id = id;
+        membership.roomId = roomId;
+        membership.userId = userId;
+        membership.status = MembershipStatus.DISCONNECTED;
+        membership.joinedAt = now;
+        membership.statusChangedAt = now;
+        membership.reconnectDeadlineAt = policy.reconnectDeadline(now);
+        return membership;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+}

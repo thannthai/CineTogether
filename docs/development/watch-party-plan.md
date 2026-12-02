@@ -55,7 +55,8 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
 - [ ] 1.2 Entity + repository (Testcontainers `postgres:17`, `ddl-auto: validate` vẫn qua), tách nhỏ:
   - [x] 1.2a `WatchRoom` + `WatchRooms` (entity, repository), `Visibility`, `RoomStatus`; hàm dựng `WatchRoom.create` (ACTIVE,
         `expires_at` theo `RoomPolicy`, `empty_since = created_at`). Commit `feat(backend): map the watch_rooms table`.
-  - [ ] 1.2b `RoomMembership` (có `UNIQUE (room_id, user_id)` và `CHECK` về trạng thái, `connection_id`, hạn giữ chỗ).
+  - [x] 1.2b `RoomMembership` + `RoomMemberships`; hàm dựng `RoomMembership.reserve` (DISCONNECTED, giữ chỗ 30 giây theo `RoomPolicy`);
+        test chứng minh `UNIQUE (room_id, user_id)` chặn thành viên trùng. Commit `feat(backend): map the room_memberships table`.
   - [ ] 1.2c `RoomPlaybackState` (một dòng mỗi phòng, version, vị trí, lựa chọn phim).
 - [ ] 1.3 `POST /rooms`: tạo phòng + membership của người tạo (DISCONNECTED, giữ chỗ 30 giây) + playback state, **một
       transaction**; `visibility` mặc định PRIVATE; `selection` tuỳ chọn, validate qua provider **trước** transaction.
