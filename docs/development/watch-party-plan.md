@@ -57,7 +57,9 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         `expires_at` theo `RoomPolicy`, `empty_since = created_at`). Commit `feat(backend): map the watch_rooms table`.
   - [x] 1.2b `RoomMembership` + `RoomMemberships`; hàm dựng `RoomMembership.reserve` (DISCONNECTED, giữ chỗ 30 giây theo `RoomPolicy`);
         test chứng minh `UNIQUE (room_id, user_id)` chặn thành viên trùng. Commit `feat(backend): map the room_memberships table`.
-  - [ ] 1.2c `RoomPlaybackState` (một dòng mỗi phòng, version, vị trí, lựa chọn phim).
+  - [x] 1.2c `RoomPlaybackState` + `RoomPlaybackStates`, `PlaybackStatus`, `MovieSelection`; hàm dựng `initial` (PAUSED, vị trí 0,
+        version 0, kèm phim nếu có). Commit `feat(backend): map the room_playback_states table`.
+  - [ ] 1.2d (dọn dẹp, trước 1.3) Gom `domain` của `watchparty` theo khái niệm: `room`, `membership`, `playback`. Chỉ đổi package, không đổi hành vi.
 - [ ] 1.3 `POST /rooms`: tạo phòng + membership của người tạo (DISCONNECTED, giữ chỗ 30 giây) + playback state, **một
       transaction**; `visibility` mặc định PRIVATE; `selection` tuỳ chọn, validate qua provider **trước** transaction.
 - [ ] 1.4 Khung thao tác có khoá: khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới trả `ROOM_ENDED`/410) → chuẩn
