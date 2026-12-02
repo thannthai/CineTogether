@@ -66,8 +66,9 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.3a `catalog` mở một kiểu public ở package gốc (`MovieSelectionCheck`) để kiểm tra lựa chọn phim (phim và tập có tồn tại
         không); `watchparty` chỉ dùng kiểu đó (D6). Lỗi provider được ném tiếp, ra 503 `PROVIDER_UNAVAILABLE` qua handler sẵn có.
         Tập chỉ kiểm khi có gửi (có bắt buộc tập cho phim bộ hay không: quyết định ở Giai đoạn 3). Commit `feat(backend): let other modules check a chosen movie`.
-  - [ ] 1.3b Tầng `application`: `Rooms.create(...)` kiểm tra phim ngoài transaction, rồi ghi ba dòng trong một transaction
-        (`TransactionTemplate`); test rollback toàn bộ khi một lần ghi lỗi.
+  - [x] 1.3b Tầng `application`: `Rooms.create(...)` kiểm tra phim ngoài transaction, rồi ghi ba dòng trong một transaction
+        (`TransactionTemplate`); test rollback toàn bộ khi một lần ghi lỗi (`InvalidSelectionException`, `CreatedRoom`,
+        `WatchPartyConfig`). Commit `feat(backend): create a room with its seat and first playback state`.
   - [ ] 1.3c Tầng `web`: `POST /api/v1/rooms` trả `201` (`roomId`, `visibility`, `inviteCode`, `expiresAt`); lỗi `VALIDATION_ERROR`,
         `INVALID_SELECTION`, `401`; người trong token là Host và có membership giữ chỗ.
 - [ ] 1.4 Khung thao tác có khoá: khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới trả `ROOM_ENDED`/410) → chuẩn
