@@ -72,8 +72,17 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.3c Tầng `web`: `POST /api/v1/rooms` trả `201` (`roomId`, `visibility`, `inviteCode`, `expiresAt`); lỗi `VALIDATION_ERROR`,
         `INVALID_SELECTION`, `401`, `503`; người trong token là Host và có membership giữ chỗ (`RoomsController`,
         `CreateRoomRequest`, `WatchPartyExceptionHandler`). Đã ghi `INVALID_SELECTION` (400) vào `api.md` §2.3 A. Commit `feat(backend): add POST /rooms to create a room`.
-- [ ] 1.4 Khung thao tác có khoá: khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới trả `ROOM_ENDED`/410) → chuẩn
-      hoá hết hạn → thực thi. Test: phòng quá hạn bị kết thúc khi có thao tác, và việc từ chối không làm rollback ENDED.
+- [ ] 1.4 Khung thao tác có khoá (`RoomOperations`): một transaction ngắn, khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới
+      trả `ROOM_ENDED`/410) → chuẩn hoá hết hạn → chạy thao tác → cập nhật `empty_since` → commit. Tách nhỏ:
+  - [x] 1.4a Khoá hàng phòng (`WatchRooms.findByIdForUpdate`, `PESSIMISTIC_WRITE`). Test đồng thời: giao dịch thứ hai phải chờ đến khi
+        giao dịch đầu commit; khoá phòng này không chặn phòng khác. Commit `feat(backend): lock a room row for the operations on it`.
+  - [ ] 1.4b Khung `RoomOperations.run(roomId, action)` trả kết quả `Done` / `Ended` / `NotFound` (kiểu sealed): phòng không có thì
+        `NotFound`; phòng đã ENDED thì `Ended` và không chạy thao tác; phòng đang ACTIVE thì chạy thao tác.
+  - [ ] 1.4c Hết hạn lười: phòng quá hạn được ghi ENDED (`MAX_LIFETIME` hoặc `EMPTY_TIMEOUT`, theo `RoomPolicy`), **commit**, rồi mới
+        trả `Ended`; việc từ chối không làm rollback ENDED.
+  - [ ] 1.4d Chuẩn hoá hết hạn: quy tắc thuần (ai hết hạn giữ chỗ, Host còn đủ điều kiện không, người kế nhiệm), rồi nối vào
+        `RoomOperations`: DISCONNECTED quá hạn thành EXPIRED; Host mất tư cách thì chuyển cho người kế nhiệm hoặc `host_user_id = NULL`.
+  - [ ] 1.4e Sau thao tác: `empty_since` được đặt khi không còn ai CONNECTED, xoá khi có.
 - [ ] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại
       LEFT/EXPIRED/REMOVED (joined_at mới), kiểm sức chứa. **Test đồng thời**: nhiều người tranh chỗ cuối, chỉ một thắng
       (lặp nhiều vòng như test upsert của `identity`).
@@ -172,6 +181,18 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
       rời phòng/kick/thay thế phiên thì đóng kết nối, đổi thiết bị.
 - [ ] 7.6 Test: logic thuần (quy tắc ai nối với ai, trạng thái) bằng unit test; kiểm bằng tay hai đến ba trình duyệt, cả mạng khác nhau.
 - [ ] 7.7 Cập nhật `progress.md`, `setup.md`.
+
+## Ôn tập và phỏng vấn thử (xuyên suốt)
+
+Mục đích: hiểu sâu dự án để trả lời được câu hỏi phỏng vấn. Mỗi bộ câu hỏi bám vào code thật đã viết, gồm câu cơ bản, câu thiết kế
+(vì sao chọn cách này, đánh đổi), câu tình huống và câu gỡ lỗi; Claude đóng vai người phỏng vấn, bạn trả lời, rồi nhận xét.
+
+- [ ] Sau khi xong Giai đoạn 1 (Room Management): bộ câu hỏi về khoá hàng phòng, transaction, hết hạn lười, membership, Host.
+- [ ] Sau khi xong Giai đoạn 2 (phòng công khai): bộ câu hỏi về bảo mật không rò rỉ, whitelist DTO, rate limit.
+- [ ] Sau khi xong Giai đoạn 3 (WebSocket và đồng bộ): bộ câu hỏi về kết nối, thay thế phiên, phiên bản playback, đồng bộ.
+- [ ] Sau khi xong Giai đoạn 4 (chat và khôi phục): bộ câu hỏi về sweeper, khôi phục sau khởi động lại, dọn dẹp.
+- [ ] Cuối dự án: bộ câu hỏi tổng hợp về kiến trúc module hoá, các quyết định đánh đổi, kiểm thử, triển khai; kèm file ôn tập
+      trong `docs/` (câu hỏi và đáp án tham khảo).
 
 ## File chính
 
