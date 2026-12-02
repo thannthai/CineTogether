@@ -341,6 +341,11 @@ After Watch Party (decided 2026-11-28; none of these is started):
   `ACTIVE` or `ENDED`, `watch-party.md` §2.2), so it needs a new state or a start time column, a `V2` migration, rules for who
   may join early and for when the four hour limit starts, and updates to `requirements.md`, `database.md` and `api.md`. The
   sample `/together` page already shows the "Sắp bắt đầu" label; remove or rename it when the page is wired to the real API.
+- Room name and a chosen capacity: the MVP has neither (`api.md` §2.3 A has no `name`, and the capacity is the fixed 6 of FR-ROOM-03,
+  with no `capacity` column). The sample room screen and `/together` cards show a room name; drop it when wiring the real API.
+  Adding them later is cheap: an optional `name` column and a `capacity` column (default 6) in a `V2` migration, new optional fields in
+  the create request, the snapshot and the public summary (FR-PUB-05 limits what a public room shows, and a name typed by a user
+  raises abuse and privacy questions). Keep the capacity in one place in the code so it can later be read from the room.
 - A backend cache with a few minutes of expiry (Caffeine behind `MovieProvider`, never for `playback`).
 - Trailers that YouTube blocks (for example by a copyright claim) show YouTube's error page in the hover preview, and oEmbed
   cannot tell them apart (it answers 200); use the IFrame API, show the trailer only once it is playing, and keep the poster on
