@@ -77,4 +77,13 @@ public class WatchRoom {
         return id;
     }
 
+    public RoomStatus getStatus() {
+        return status;
+    }
+
+    // Set only once the room has ended.
+    public EndReason getEndReason() {
+        return endReason;
+    }
+
 }

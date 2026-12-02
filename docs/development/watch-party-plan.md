@@ -76,8 +76,9 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
       trả `ROOM_ENDED`/410) → chuẩn hoá hết hạn → chạy thao tác → cập nhật `empty_since` → commit. Tách nhỏ:
   - [x] 1.4a Khoá hàng phòng (`WatchRooms.findByIdForUpdate`, `PESSIMISTIC_WRITE`). Test đồng thời: giao dịch thứ hai phải chờ đến khi
         giao dịch đầu commit; khoá phòng này không chặn phòng khác. Commit `feat(backend): lock a room row for the operations on it`.
-  - [ ] 1.4b Khung `RoomOperations.run(roomId, action)` trả kết quả `Done` / `Ended` / `NotFound` (kiểu sealed): phòng không có thì
-        `NotFound`; phòng đã ENDED thì `Ended` và không chạy thao tác; phòng đang ACTIVE thì chạy thao tác.
+  - [x] 1.4b Khung `RoomOperations.run(roomId, action)` trả kết quả `Done` / `Ended` / `NotFound` (kiểu sealed): phòng không có thì
+        `NotFound`; phòng đã ENDED thì `Ended` và không chạy thao tác; phòng đang ACTIVE thì chạy thao tác, giữ khoá trong lúc chạy
+        (`RoomOutcome`, `RoomAction`). Commit `feat(backend): add the frame for operations on a room`.
   - [ ] 1.4c Hết hạn lười: phòng quá hạn được ghi ENDED (`MAX_LIFETIME` hoặc `EMPTY_TIMEOUT`, theo `RoomPolicy`), **commit**, rồi mới
         trả `Ended`; việc từ chối không làm rollback ENDED.
   - [ ] 1.4d Chuẩn hoá hết hạn: quy tắc thuần (ai hết hạn giữ chỗ, Host còn đủ điều kiện không, người kế nhiệm), rồi nối vào
