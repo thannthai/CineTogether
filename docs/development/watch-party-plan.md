@@ -52,8 +52,11 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.1c Hạn của phòng (`RoomPolicy`, `EndReason`): 4 giờ tối đa, 15 phút phòng rỗng, 30 giây giữ chỗ; "hạn nào tới trước" và lý do
         kết thúc, hoà thì `MAX_LIFETIME`. Commit `feat(backend): decide when a room runs out of time`. Giá trị chưa đọc từ `application.yaml` (mục cấu hình của Giai đoạn 0 vẫn mở).
   - [x] 1.1d Sinh mã mời (`InviteCodes`): 16 byte từ `SecureRandom`, Base64 URL-safe không đệm, 22 ký tự. Commit `feat(backend): generate unguessable invitation codes`.
-- [ ] 1.2 Entity + repository: `WatchRoom`, `RoomMembership`, `RoomPlaybackState`; `ddl-auto: validate` vẫn qua;
-      Testcontainers `postgres:17`.
+- [ ] 1.2 Entity + repository (Testcontainers `postgres:17`, `ddl-auto: validate` vẫn qua), tách nhỏ:
+  - [x] 1.2a `WatchRoom` + `WatchRooms` (entity, repository), `Visibility`, `RoomStatus`; hàm dựng `WatchRoom.create` (ACTIVE,
+        `expires_at` theo `RoomPolicy`, `empty_since = created_at`). Commit `feat(backend): map the watch_rooms table`.
+  - [ ] 1.2b `RoomMembership` (có `UNIQUE (room_id, user_id)` và `CHECK` về trạng thái, `connection_id`, hạn giữ chỗ).
+  - [ ] 1.2c `RoomPlaybackState` (một dòng mỗi phòng, version, vị trí, lựa chọn phim).
 - [ ] 1.3 `POST /rooms`: tạo phòng + membership của người tạo (DISCONNECTED, giữ chỗ 30 giây) + playback state, **một
       transaction**; `visibility` mặc định PRIVATE; `selection` tuỳ chọn, validate qua provider **trước** transaction.
 - [ ] 1.4 Khung thao tác có khoá: khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới trả `ROOM_ENDED`/410) → chuẩn
@@ -137,6 +140,9 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
 - [ ] 6.2 Kiểm tải nhẹ phòng 6 người; kiểm thời gian chờ (ngưỡng drift, ping/idle) và chốt giá trị.
 - [ ] 6.3 Deploy: Render hỗ trợ WebSocket (`wss`), cấu hình origin cho miền Vercel, kiểm instance ngủ/đánh thức
       (UptimeRobot giữ thức), biến môi trường mới.
+- [ ] 6.3b Sửa lỗi Render khởi động lại khi database chập chờn (ghi trong `progress.md`, mục Blockers): health check chỉ kiểm tra
+      liveness (`/actuator/health/liveness`), Hikari `max-lifetime`, `keepalive-time`, `connection-timeout`; đổi đường health check
+      trong cài đặt Render bằng tay. Viết test trước (`HealthEndpointAccessTests`). Làm sau khi xong Watch Party.
 - [ ] 6.4 Đối chiếu từng mục "MVP Acceptance Criteria" (`requirements.md` §6) bằng tay trên bản deploy.
 - [ ] 6.5 Cập nhật toàn bộ tài liệu (`api.md`, `watch-party.md` nếu thực tế khác thiết kế), `setup.md`, `progress.md`.
 

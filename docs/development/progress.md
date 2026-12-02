@@ -337,6 +337,10 @@ After Watch Party (decided 2026-11-28; none of these is started):
   everyone in sync.
 - An actor page: KKPhim gives only the names. Photo and biography could come from TMDB (the detail carries `tmdb.id`), and the
   list of movies from an own actor to movie index; names would need normalizing.
+- Scheduled rooms ("sắp bắt đầu"): the user wants to schedule a watch time for a room. Not in the MVP design (a room is only
+  `ACTIVE` or `ENDED`, `watch-party.md` §2.2), so it needs a new state or a start time column, a `V2` migration, rules for who
+  may join early and for when the four hour limit starts, and updates to `requirements.md`, `database.md` and `api.md`. The
+  sample `/together` page already shows the "Sắp bắt đầu" label; remove or rename it when the page is wired to the real API.
 - A backend cache with a few minutes of expiry (Caffeine behind `MovieProvider`, never for `playback`).
 - Trailers that YouTube blocks (for example by a copyright claim) show YouTube's error page in the hover preview, and oEmbed
   cannot tell them apart (it answers 200); use the IFrame API, show the trailer only once it is playing, and keep the poster on
@@ -345,6 +349,14 @@ After Watch Party (decided 2026-11-28; none of these is started):
 ## Blockers
 
 - WebSocket origin restrictions are not configured yet (needed with the WebSocket milestone).
+- Production restarts when the database hiccups (seen 2026-12-01, to fix after Watch Party): Render's HTTP health check on
+  `/actuator/health` timed out (5 seconds) because that endpoint checks the database, and Hikari had lost its connections
+  (`This connection has been closed`, then `Connect timed out` to the Supabase pooler), so each check waited 15 to 30 seconds
+  and Render restarted the instance (startup alone takes about 143 seconds on the free plan). Planned fix, test first: point
+  Render's health check at a liveness-only path (`/actuator/health/liveness`, allowed in `SecurityConfig` like the health
+  endpoint, with `HealthEndpointAccessTests`), set Hikari `max-lifetime` below the pooler's idle cut and a `keepalive-time`, and
+  lower `connection-timeout` so a database failure fails fast. The Render setting must be changed by hand. Not yet verified: what
+  Render's Events and the Supabase logs show around 17:49 to 17:50 UTC.
 - Provider rights: `BR-MOV-03` requires usage rights for production playback, and KKPhim is unofficial with no license
   guarantee. Treat it as a development and demo source until rights are confirmed.
 
