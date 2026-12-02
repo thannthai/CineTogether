@@ -1,4 +1,4 @@
-package com.thanh.cinetogether.watchparty.domain;
+package com.thanh.cinetogether.watchparty.domain.room;
 
 import java.time.Duration;
 import java.time.Instant;

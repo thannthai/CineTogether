@@ -1,4 +1,4 @@
-package com.thanh.cinetogether.watchparty.domain;
+package com.thanh.cinetogether.watchparty.domain.membership;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -14,9 +14,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.thanh.cinetogether.TestcontainersConfiguration;
-import com.thanh.cinetogether.watchparty.domain.InviteCodes;
-import com.thanh.cinetogether.watchparty.domain.RoomPolicy;
-import com.thanh.cinetogether.watchparty.domain.Visibility;
+import com.thanh.cinetogether.watchparty.domain.room.InviteCodes;
+import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
+import com.thanh.cinetogether.watchparty.domain.room.Visibility;
 
 // Mapping of watch_rooms (docs/design/database.md §3.2), read back with plain SQL so the real columns are checked.
 @Import(TestcontainersConfiguration.class)

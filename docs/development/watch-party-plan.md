@@ -52,14 +52,15 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.1c Hạn của phòng (`RoomPolicy`, `EndReason`): 4 giờ tối đa, 15 phút phòng rỗng, 30 giây giữ chỗ; "hạn nào tới trước" và lý do
         kết thúc, hoà thì `MAX_LIFETIME`. Commit `feat(backend): decide when a room runs out of time`. Giá trị chưa đọc từ `application.yaml` (mục cấu hình của Giai đoạn 0 vẫn mở).
   - [x] 1.1d Sinh mã mời (`InviteCodes`): 16 byte từ `SecureRandom`, Base64 URL-safe không đệm, 22 ký tự. Commit `feat(backend): generate unguessable invitation codes`.
-- [ ] 1.2 Entity + repository (Testcontainers `postgres:17`, `ddl-auto: validate` vẫn qua), tách nhỏ:
+- [x] 1.2 Entity + repository (Testcontainers `postgres:17`, `ddl-auto: validate` vẫn qua), tách nhỏ:
   - [x] 1.2a `WatchRoom` + `WatchRooms` (entity, repository), `Visibility`, `RoomStatus`; hàm dựng `WatchRoom.create` (ACTIVE,
         `expires_at` theo `RoomPolicy`, `empty_since = created_at`). Commit `feat(backend): map the watch_rooms table`.
   - [x] 1.2b `RoomMembership` + `RoomMemberships`; hàm dựng `RoomMembership.reserve` (DISCONNECTED, giữ chỗ 30 giây theo `RoomPolicy`);
         test chứng minh `UNIQUE (room_id, user_id)` chặn thành viên trùng. Commit `feat(backend): map the room_memberships table`.
   - [x] 1.2c `RoomPlaybackState` + `RoomPlaybackStates`, `PlaybackStatus`, `MovieSelection`; hàm dựng `initial` (PAUSED, vị trí 0,
         version 0, kèm phim nếu có). Commit `feat(backend): map the room_playback_states table`.
-  - [ ] 1.2d (dọn dẹp, trước 1.3) Gom `domain` của `watchparty` theo khái niệm: `room`, `membership`, `playback`. Chỉ đổi package, không đổi hành vi.
+  - [x] 1.2d (dọn dẹp, trước 1.3) Gom `domain` của `watchparty` theo khái niệm: `room`, `membership`, `playback`. Chỉ đổi package,
+        không đổi hành vi (269 test vẫn xanh). Commit `refactor(backend): group the watchparty domain by concept`.
 - [ ] 1.3 `POST /rooms`: tạo phòng + membership của người tạo (DISCONNECTED, giữ chỗ 30 giây) + playback state, **một
       transaction**; `visibility` mặc định PRIVATE; `selection` tuỳ chọn, validate qua provider **trước** transaction.
 - [ ] 1.4 Khung thao tác có khoá: khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới trả `ROOM_ENDED`/410) → chuẩn

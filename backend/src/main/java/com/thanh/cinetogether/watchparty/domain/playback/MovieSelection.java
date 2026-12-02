@@ -1,4 +1,4 @@
-package com.thanh.cinetogether.watchparty.domain;
+package com.thanh.cinetogether.watchparty.domain.playback;
 
 import java.util.Objects;
 

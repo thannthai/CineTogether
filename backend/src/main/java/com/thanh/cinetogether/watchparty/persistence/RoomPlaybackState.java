@@ -3,8 +3,8 @@ package com.thanh.cinetogether.watchparty.persistence;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.thanh.cinetogether.watchparty.domain.MovieSelection;
-import com.thanh.cinetogether.watchparty.domain.PlaybackStatus;
+import com.thanh.cinetogether.watchparty.domain.playback.MovieSelection;
+import com.thanh.cinetogether.watchparty.domain.playback.PlaybackStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

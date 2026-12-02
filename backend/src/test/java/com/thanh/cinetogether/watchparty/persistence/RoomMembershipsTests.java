@@ -15,9 +15,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.thanh.cinetogether.TestcontainersConfiguration;
-import com.thanh.cinetogether.watchparty.domain.InviteCodes;
-import com.thanh.cinetogether.watchparty.domain.RoomPolicy;
-import com.thanh.cinetogether.watchparty.domain.Visibility;
+import com.thanh.cinetogether.watchparty.domain.room.InviteCodes;
+import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
+import com.thanh.cinetogether.watchparty.domain.room.Visibility;
 
 // Mapping of room_memberships (docs/design/database.md §3.3), read back with plain SQL.
 @Import(TestcontainersConfiguration.class)

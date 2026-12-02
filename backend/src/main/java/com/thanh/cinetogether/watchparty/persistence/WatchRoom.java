@@ -3,10 +3,10 @@ package com.thanh.cinetogether.watchparty.persistence;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.thanh.cinetogether.watchparty.domain.EndReason;
-import com.thanh.cinetogether.watchparty.domain.RoomPolicy;
-import com.thanh.cinetogether.watchparty.domain.RoomStatus;
-import com.thanh.cinetogether.watchparty.domain.Visibility;
+import com.thanh.cinetogether.watchparty.domain.room.EndReason;
+import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
+import com.thanh.cinetogether.watchparty.domain.room.RoomStatus;
+import com.thanh.cinetogether.watchparty.domain.room.Visibility;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -1,4 +1,4 @@
-package com.thanh.cinetogether.watchparty.domain;
+package com.thanh.cinetogether.watchparty.domain.room;
 
 import java.security.SecureRandom;
 import java.util.Base64;

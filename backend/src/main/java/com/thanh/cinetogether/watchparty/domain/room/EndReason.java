@@ -1,4 +1,4 @@
-package com.thanh.cinetogether.watchparty.domain;
+package com.thanh.cinetogether.watchparty.domain.room;
 
 // Why a room ended; the same values as the end_reason column.
 public enum EndReason {

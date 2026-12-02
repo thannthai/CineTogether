@@ -1,4 +1,4 @@
-package com.thanh.cinetogether.watchparty.domain;
+package com.thanh.cinetogether.watchparty.domain.membership;
 
 import java.util.Collection;
 import java.util.Comparator;
