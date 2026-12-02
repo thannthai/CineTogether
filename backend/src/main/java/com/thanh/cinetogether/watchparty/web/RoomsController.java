@@ -1,0 +1,34 @@
+package com.thanh.cinetogether.watchparty.web;
+
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.thanh.cinetogether.watchparty.application.CreatedRoom;
+import com.thanh.cinetogether.watchparty.application.Rooms;
+
+@RestController
+@RequestMapping("/api/v1/rooms")
+class RoomsController {
+
+    private final Rooms rooms;
+
+    RoomsController(Rooms rooms) {
+        this.rooms = rooms;
+    }
+
+    // The creator, and so the Host, is always the token's subject, never something the client sends.
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    CreatedRoom create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateRoomRequest request) {
+        return rooms.create(UUID.fromString(jwt.getSubject()), request.visibilityOrDefault(), request.movieSelection());
+    }
+
+}

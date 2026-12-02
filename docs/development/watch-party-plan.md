@@ -61,7 +61,7 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         version 0, kèm phim nếu có). Commit `feat(backend): map the room_playback_states table`.
   - [x] 1.2d (dọn dẹp, trước 1.3) Gom `domain` của `watchparty` theo khái niệm: `room`, `membership`, `playback`. Chỉ đổi package,
         không đổi hành vi (269 test vẫn xanh). Commit `refactor(backend): group the watchparty domain by concept`.
-- [ ] 1.3 `POST /rooms`: tạo phòng + membership giữ chỗ của người tạo + playback state, **một transaction**; `visibility` mặc định
+- [x] 1.3 `POST /rooms`: tạo phòng + membership giữ chỗ của người tạo + playback state, **một transaction**; `visibility` mặc định
       PRIVATE; `selection` tuỳ chọn, validate qua provider **trước** transaction. Tách nhỏ:
   - [x] 1.3a `catalog` mở một kiểu public ở package gốc (`MovieSelectionCheck`) để kiểm tra lựa chọn phim (phim và tập có tồn tại
         không); `watchparty` chỉ dùng kiểu đó (D6). Lỗi provider được ném tiếp, ra 503 `PROVIDER_UNAVAILABLE` qua handler sẵn có.
@@ -69,8 +69,9 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.3b Tầng `application`: `Rooms.create(...)` kiểm tra phim ngoài transaction, rồi ghi ba dòng trong một transaction
         (`TransactionTemplate`); test rollback toàn bộ khi một lần ghi lỗi (`InvalidSelectionException`, `CreatedRoom`,
         `WatchPartyConfig`). Commit `feat(backend): create a room with its seat and first playback state`.
-  - [ ] 1.3c Tầng `web`: `POST /api/v1/rooms` trả `201` (`roomId`, `visibility`, `inviteCode`, `expiresAt`); lỗi `VALIDATION_ERROR`,
-        `INVALID_SELECTION`, `401`; người trong token là Host và có membership giữ chỗ.
+  - [x] 1.3c Tầng `web`: `POST /api/v1/rooms` trả `201` (`roomId`, `visibility`, `inviteCode`, `expiresAt`); lỗi `VALIDATION_ERROR`,
+        `INVALID_SELECTION`, `401`, `503`; người trong token là Host và có membership giữ chỗ (`RoomsController`,
+        `CreateRoomRequest`, `WatchPartyExceptionHandler`). Đã ghi `INVALID_SELECTION` (400) vào `api.md` §2.3 A. Commit `feat(backend): add POST /rooms to create a room`.
 - [ ] 1.4 Khung thao tác có khoá: khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới trả `ROOM_ENDED`/410) → chuẩn
       hoá hết hạn → thực thi. Test: phòng quá hạn bị kết thúc khi có thao tác, và việc từ chối không làm rollback ENDED.
 - [ ] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại

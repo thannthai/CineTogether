@@ -409,7 +409,11 @@ The creator's membership is reserved as `DISCONNECTED` with `reconnectDeadlineAt
 room's `empty_since` starts at creation. The user becomes `CONNECTED` only after successfully attaching to the room
 WebSocket; if the creator does not attach in time, the reservation expires and the room awaits a Host (§4.5).
 
-A provided `selection` is validated with the provider before the database transaction opens.
+A provided `selection` is validated with the provider before the database transaction opens. A `selection` that lacks
+`providerKey` or `movieId`, or names a movie or episode the provider does not know, is `400 INVALID_SELECTION`; nothing
+is created. A provider that cannot be reached is `503 PROVIDER_UNAVAILABLE`, and an unknown `visibility` is
+`400 VALIDATION_ERROR`. The creator, and so the Host, is always the owner of the access token: a `hostUserId` in the body
+is ignored.
 
 #### B. Join Room
 
