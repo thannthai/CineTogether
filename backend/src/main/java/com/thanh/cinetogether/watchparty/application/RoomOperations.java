@@ -2,6 +2,7 @@ package com.thanh.cinetogether.watchparty.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -9,9 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.thanh.cinetogether.watchparty.domain.membership.RoomNormalization;
 import com.thanh.cinetogether.watchparty.domain.room.EndReason;
 import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
 import com.thanh.cinetogether.watchparty.domain.room.RoomStatus;
+import com.thanh.cinetogether.watchparty.persistence.RoomMembership;
+import com.thanh.cinetogether.watchparty.persistence.RoomMemberships;
 import com.thanh.cinetogether.watchparty.persistence.WatchRoom;
 import com.thanh.cinetogether.watchparty.persistence.WatchRooms;
 
@@ -20,13 +24,15 @@ import com.thanh.cinetogether.watchparty.persistence.WatchRooms;
 public class RoomOperations {
 
     private final WatchRooms watchRooms;
+    private final RoomMemberships memberships;
     private final RoomPolicy policy;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    RoomOperations(WatchRooms watchRooms, RoomPolicy policy, Clock clock,
+    RoomOperations(WatchRooms watchRooms, RoomMemberships memberships, RoomPolicy policy, Clock clock,
                    PlatformTransactionManager transactionManager) {
         this.watchRooms = watchRooms;
+        this.memberships = memberships;
         this.policy = policy;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
@@ -54,7 +60,24 @@ public class RoomOperations {
             room.end(expired.get(), now);
             return new RoomOutcome.Ended<>(expired.get());
         }
+        normalize(room, now);
         return new RoomOutcome.Done<>(action.apply(room, now));
+    }
+
+    // Brings the room up to date with the clock before anything is decided on it (watch-party.md §7.4, step 2): reservations
+    // that ran out are released and a Host who lost the room is replaced. Hibernate saves the changes with the transaction.
+    private void normalize(WatchRoom room, Instant now) {
+        List<RoomMembership> members = memberships.findByRoomId(room.getId());
+        RoomNormalization normalization = RoomNormalization.of(room.getHostUserId(),
+                members.stream().map(RoomMembership::toState).toList(), now);
+        for (RoomMembership member : members) {
+            if (normalization.expiredMembershipIds().contains(member.getId())) {
+                member.expire(now);
+            }
+        }
+        if (normalization.hostChanged()) {
+            room.changeHost(normalization.hostUserId());
+        }
     }
 
 }

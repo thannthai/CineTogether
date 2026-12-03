@@ -77,6 +77,11 @@ public class WatchRoom {
         return id;
     }
 
+    // Null while the room awaits a Host.
+    public UUID getHostUserId() {
+        return hostUserId;
+    }
+
     public RoomStatus getStatus() {
         return status;
     }
@@ -93,6 +98,11 @@ public class WatchRoom {
     // Null while somebody is connected.
     public Instant getEmptySince() {
         return emptySince;
+    }
+
+    // A new Host, or null when nobody can take over and the room awaits one.
+    public void changeHost(UUID newHostUserId) {
+        this.hostUserId = newHostUserId;
     }
 
     // The room is over for good. Hibernate saves the change when the transaction commits.

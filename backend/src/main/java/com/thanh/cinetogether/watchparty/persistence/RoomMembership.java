@@ -3,6 +3,7 @@ package com.thanh.cinetogether.watchparty.persistence;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.thanh.cinetogether.watchparty.domain.membership.MemberState;
 import com.thanh.cinetogether.watchparty.domain.membership.MembershipStatus;
 import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
 
@@ -62,6 +63,19 @@ public class RoomMembership {
 
     public UUID getId() {
         return id;
+    }
+
+    // The member as the domain rules see it.
+    public MemberState toState() {
+        return new MemberState(id, userId, status, joinedAt, reconnectDeadlineAt);
+    }
+
+    // The reservation ran out: the slot is released. The schema allows an EXPIRED member neither a connection nor a deadline.
+    public void expire(Instant now) {
+        this.status = MembershipStatus.EXPIRED;
+        this.statusChangedAt = now;
+        this.connectionId = null;
+        this.reconnectDeadlineAt = null;
     }
 
 }

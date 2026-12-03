@@ -84,8 +84,9 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.4d Quy tắc thuần chuẩn hoá hết hạn (`RoomNormalization`, `MemberState`): ai hết hạn giữ chỗ (chỉ DISCONNECTED, đúng hạn là hết),
         Host còn đủ tư cách không (CONNECTED hoặc DISCONNECTED còn hạn), người kế nhiệm (`HostSuccession`) hoặc để trống; phòng đang
         chờ Host thì vẫn trống. Commit `feat(backend): work out who ran out of time and who leads the room`.
-  - [ ] 1.4e Nối chuẩn hoá vào `RoomOperations`: sau kiểm hạn phòng và trước `apply`, đọc các thành viên, đổi DISCONNECTED quá hạn
-        thành EXPIRED (kèm `status_changed_at`, xoá hạn), cập nhật `host_user_id` (người kế nhiệm hoặc `NULL`); lưu cùng transaction.
+  - [x] 1.4e Nối chuẩn hoá vào `RoomOperations`: sau kiểm hạn phòng và trước `apply`, đọc các thành viên, đổi DISCONNECTED quá hạn
+        thành EXPIRED (kèm `status_changed_at`, xoá hạn), cập nhật `host_user_id` (người kế nhiệm hoặc `NULL`); lưu cùng transaction,
+        rollback cùng `apply` nếu lỗi (`RoomMemberships.findByRoomId`, `RoomMembership.expire`, `WatchRoom.changeHost`). Commit `feat(backend): bring a room up to date before an operation runs on it`.
   - [ ] 1.4f Sau thao tác: `empty_since` được đặt khi không còn ai CONNECTED, xoá khi có.
 - [ ] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại
       LEFT/EXPIRED/REMOVED (joined_at mới), kiểm sức chứa. **Test đồng thời**: nhiều người tranh chỗ cuối, chỉ một thắng
