@@ -99,7 +99,8 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.5c `Rooms.join(userId, inviteCode)` (tầng application, `apply` thật đầu tiên): mã sai thì lỗi; người mới thì giữ chỗ; người đã có
         chỗ hợp lệ thì dùng lại và **không kéo dài hạn**; LEFT/EXPIRED/REMOVED thì vào lại trên cùng dòng; hết chỗ thì `ROOM_FULL`; phòng đã
         kết thúc (`InvalidInviteException`, `RoomFullException`, `RoomEndedException`, `JoinedRoom`). Commit `feat(backend): join a room by its invitation code`.
-  - [ ] 1.5d Test đồng thời: nhiều luồng tranh chỗ cuối cùng, đúng một người vào được; lặp nhiều vòng.
+  - [x] 1.5d Test đồng thời: nhiều luồng tranh chỗ cuối cùng, đúng một người vào được; lặp nhiều vòng; cùng một người Join đồng thời chỉ
+        còn một dòng. Đã kiểm tra đột biến: bỏ `@Lock` thì cả hai test đỏ (đặt quá chỗ, và trùng khoá `uq_room_memberships_room_user`). Commit `test(backend): show that one of many joins gets the last slot`.
   - [ ] 1.5e Tầng web: `POST /api/v1/rooms/join` (`200`; lỗi `INVALID_INVITE` 404, `ROOM_FULL` 409, `ROOM_ENDED` 410, `VALIDATION_ERROR`, `401`).
 - [ ] 1.6 `GET /rooms/{roomId}` (snapshot): chỉ thành viên CONNECTED hoặc DISCONNECTED chưa hết hạn; `members` chỉ gồm slot
       hợp lệ; `hostUserId` null khi chờ Host; kèm `serverTime`.
