@@ -20,3 +20,6 @@ http-client.private.env.json
 
 # Logs
 *.log
+
+# Personal study notes: not part of the project history
+docs/learning/

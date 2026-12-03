@@ -81,9 +81,12 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         (`RoomOutcome`, `RoomAction`). Commit `feat(backend): add the frame for operations on a room`.
   - [x] 1.4c Hết hạn lười: phòng quá hạn được ghi ENDED (`MAX_LIFETIME` hoặc `EMPTY_TIMEOUT`, theo `RoomPolicy`), **commit**, rồi mới
         trả `Ended`; việc từ chối không làm rollback ENDED (`WatchRoom.end`). Commit `feat(backend): end a room that is past a deadline when it is touched`.
-  - [ ] 1.4d Chuẩn hoá hết hạn: quy tắc thuần (ai hết hạn giữ chỗ, Host còn đủ điều kiện không, người kế nhiệm), rồi nối vào
-        `RoomOperations`: DISCONNECTED quá hạn thành EXPIRED; Host mất tư cách thì chuyển cho người kế nhiệm hoặc `host_user_id = NULL`.
-  - [ ] 1.4e Sau thao tác: `empty_since` được đặt khi không còn ai CONNECTED, xoá khi có.
+  - [x] 1.4d Quy tắc thuần chuẩn hoá hết hạn (`RoomNormalization`, `MemberState`): ai hết hạn giữ chỗ (chỉ DISCONNECTED, đúng hạn là hết),
+        Host còn đủ tư cách không (CONNECTED hoặc DISCONNECTED còn hạn), người kế nhiệm (`HostSuccession`) hoặc để trống; phòng đang
+        chờ Host thì vẫn trống. Commit `feat(backend): work out who ran out of time and who leads the room`.
+  - [ ] 1.4e Nối chuẩn hoá vào `RoomOperations`: sau kiểm hạn phòng và trước `apply`, đọc các thành viên, đổi DISCONNECTED quá hạn
+        thành EXPIRED (kèm `status_changed_at`, xoá hạn), cập nhật `host_user_id` (người kế nhiệm hoặc `NULL`); lưu cùng transaction.
+  - [ ] 1.4f Sau thao tác: `empty_since` được đặt khi không còn ai CONNECTED, xoá khi có.
 - [ ] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại
       LEFT/EXPIRED/REMOVED (joined_at mới), kiểm sức chứa. **Test đồng thời**: nhiều người tranh chỗ cuối, chỉ một thắng
       (lặp nhiều vòng như test upsert của `identity`).
@@ -194,6 +197,18 @@ Mục đích: hiểu sâu dự án để trả lời được câu hỏi phỏng
 - [ ] Sau khi xong Giai đoạn 4 (chat và khôi phục): bộ câu hỏi về sweeper, khôi phục sau khởi động lại, dọn dẹp.
 - [ ] Cuối dự án: bộ câu hỏi tổng hợp về kiến trúc module hoá, các quyết định đánh đổi, kiểm thử, triển khai; kèm file ôn tập
       trong `docs/` (câu hỏi và đáp án tham khảo).
+
+## Bản tổng hợp flow và thiết kế (để học)
+
+Tài liệu cá nhân bằng tiếng Việt trong `docs/learning/` (**git bỏ qua**, không commit). Claude đọc code thật rồi viết: bức tranh tổng thể,
+các luồng chính theo từng file và hàm (có sơ đồ), quy tắc nghiệp vụ, các quyết định thiết kế (chọn gì, vì sao, đánh đổi), tình huống
+biên và test bảo vệ. Viết dần, đối chiếu lại với code mỗi lần cập nhật.
+
+- [ ] Sau Giai đoạn 1 (Room Management): tổng quan module, tạo phòng, khung thao tác có khoá, hết hạn, vào phòng, rời phòng, Host.
+- [ ] Sau Giai đoạn 2: phòng công khai, xem trước, chống rò rỉ.
+- [ ] Sau Giai đoạn 3: WebSocket, kết nối, thay thế phiên, đồng bộ phát.
+- [ ] Sau Giai đoạn 4: chat, sweeper, khôi phục sau khởi động lại.
+- [ ] Cuối dự án: rà soát toàn bộ, thêm sơ đồ tổng và từ điển thuật ngữ.
 
 ## File chính
 
