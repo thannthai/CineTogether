@@ -60,3 +60,17 @@ tokens and global rules live in `styles/`.
 - No Repository/Service/UseCase layers without a concrete need. No router, UI library, or state library is chosen yet.
 - Figma decides the visuals; `docs/design/api.md` decides the data and behavior. Figma Make output is ported into this
   structure, not kept as generated.
+
+## Backend
+
+### Validating a request
+
+- **Constraints on the fields of a request** (not blank, size, format) are Bean Validation annotations on the request record in
+  `web/`, with `@Valid` on the controller parameter. A violation answers `400 VALIDATION_ERROR` through
+  `config/GlobalExceptionHandler`, naming the fields and never the values.
+- **Business rules** (the length of a display name counted in characters, how many countries a filter takes, whether a movie
+  exists) stay in `domain/` and `application/` as plain code that throws a domain exception, answered by the module's own
+  handler. `domain/` never imports `jakarta.validation` or Spring, and a rule is written in one place only.
+- The HTTP status of a success is fixed per endpoint (`200`, or `@ResponseStatus` such as `201`); errors are domain exceptions
+  turned into `application/problem+json` by an exception handler. `ResponseEntity` is for an endpoint that needs to choose its
+  status or a header per call.

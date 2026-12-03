@@ -123,13 +123,14 @@ class RoomsEndpointTests {
     }
 
     @Test
-    void aSelectionWithoutAMovieIdIsRefusedWithoutAskingTheCatalog() throws Exception {
+    void aSelectionWithoutAMovieIdIsAValidationErrorAndTheCatalogIsNotAsked() throws Exception {
         UUID userId = UUID.randomUUID();
         tokenFor("token-a", userId);
 
         createRoom("token-a", "{\"selection\":{\"providerKey\":\"kkphim\"}}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_SELECTION"));
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.detail").value("'selection.movieId' must not be blank."));
 
         verify(selectionCheck, never()).check(any(), any(), any());
         assertThat(roomsOf(userId)).isZero();

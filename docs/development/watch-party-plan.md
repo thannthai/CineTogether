@@ -89,7 +89,7 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         rollback cùng `apply` nếu lỗi (`RoomMemberships.findByRoomId`, `RoomMembership.expire`, `WatchRoom.changeHost`). Commit `feat(backend): bring a room up to date before an operation runs on it`.
   - [x] 1.4f Sau thao tác: `empty_since` được đặt khi không còn ai CONNECTED, xoá khi có, giữ mốc cũ khi phòng vẫn trống
         (`EmptyRoomClock`, `WatchRoom.changeEmptySince`). Commit `feat(backend): keep the empty-room clock after each operation`.
-- [ ] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại
+- [x] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại
       LEFT/EXPIRED/REMOVED (joined_at mới), kiểm sức chứa. **Test đồng thời**: nhiều người tranh chỗ cuối, chỉ một thắng
       (lặp nhiều vòng như test upsert của `identity`). Chỉ biến thể `inviteCode`; biến thể `roomId` làm ở 2.1. Tách nhỏ:
   - [x] 1.5a Sức chứa ở **một chỗ** (`RoomPolicy.capacity`, 6) và quy tắc thuần "còn chỗ không" (`RoomCapacity`: đếm CONNECTED và
@@ -101,7 +101,10 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         kết thúc (`InvalidInviteException`, `RoomFullException`, `RoomEndedException`, `JoinedRoom`). Commit `feat(backend): join a room by its invitation code`.
   - [x] 1.5d Test đồng thời: nhiều luồng tranh chỗ cuối cùng, đúng một người vào được; lặp nhiều vòng; cùng một người Join đồng thời chỉ
         còn một dòng. Đã kiểm tra đột biến: bỏ `@Lock` thì cả hai test đỏ (đặt quá chỗ, và trùng khoá `uq_room_memberships_room_user`). Commit `test(backend): show that one of many joins gets the last slot`.
-  - [ ] 1.5e Tầng web: `POST /api/v1/rooms/join` (`200`; lỗi `INVALID_INVITE` 404, `ROOM_FULL` 409, `ROOM_ENDED` 410, `VALIDATION_ERROR`, `401`).
+  - [x] 1.5e Tầng web: `POST /api/v1/rooms/join` (`200`; lỗi `INVALID_INVITE` 404, `ROOM_FULL` 409, `ROOM_ENDED` 410, `VALIDATION_ERROR`, `401`);
+        người vào là chủ token (`JoinRoomRequest`, `RoomsController.join`, `WatchPartyExceptionHandler`). Ràng buộc trên yêu cầu dùng
+        `@Valid` + `@NotBlank` (cả `CreateRoomRequest`), có handler chung `MethodArgumentNotValidException`; quy ước ghi ở
+        `docs/architecture/conventions.md`. Commit `feat(backend): add POST /rooms/join and validate requests with Bean Validation`.
 - [ ] 1.6 `GET /rooms/{roomId}` (snapshot): chỉ thành viên CONNECTED hoặc DISCONNECTED chưa hết hạn; `members` chỉ gồm slot
       hợp lệ; `hostUserId` null khi chờ Host; kèm `serverTime`.
 - [ ] 1.7 `POST /rooms/{roomId}/leave`: ba trường hợp A/B/C của Host (chuyển Host / chờ Host / kết thúc `LAST_MEMBER_LEFT`)

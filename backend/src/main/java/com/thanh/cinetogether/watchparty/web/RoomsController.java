@@ -12,7 +12,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.thanh.cinetogether.watchparty.application.CreatedRoom;
+import com.thanh.cinetogether.watchparty.application.JoinedRoom;
 import com.thanh.cinetogether.watchparty.application.Rooms;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/rooms")
@@ -27,8 +30,14 @@ class RoomsController {
     // The creator, and so the Host, is always the token's subject, never something the client sends.
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    CreatedRoom create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateRoomRequest request) {
+    CreatedRoom create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoomRequest request) {
         return rooms.create(UUID.fromString(jwt.getSubject()), request.visibilityOrDefault(), request.movieSelection());
+    }
+
+    // The user who joins is the token's subject, never something the client sends.
+    @PostMapping("/join")
+    JoinedRoom join(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody JoinRoomRequest request) {
+        return rooms.join(UUID.fromString(jwt.getSubject()), request.inviteCode());
     }
 
 }

@@ -5,6 +5,7 @@ import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -27,6 +28,19 @@ class GlobalExceptionHandler {
     ProblemDetail missingParameter(MissingServletRequestParameterException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 "Parameter '" + exception.getParameterName() + "' is required.");
+        problem.setType(URI.create("about:blank"));
+        problem.setProperty("code", "VALIDATION_ERROR");
+        return problem;
+    }
+
+    // A request body that breaks a Bean Validation constraint (@NotBlank...): says which fields, not what was sent.
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail invalidBody(MethodArgumentNotValidException exception) {
+        String detail = exception.getBindingResult().getFieldErrors().stream()
+                .map(error -> "'" + error.getField() + "' " + error.getDefaultMessage())
+                .sorted()
+                .collect(java.util.stream.Collectors.joining("; ")) + ".";
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problem.setType(URI.create("about:blank"));
         problem.setProperty("code", "VALIDATION_ERROR");
         return problem;
