@@ -4,11 +4,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
-// The time limits of a room (requirements FR-ROOM-10, FR-ROOM-11, FR-CONN-01).
-public record RoomPolicy(Duration maxLifetime, Duration emptyTimeout, Duration reconnectGrace) {
+// The limits of a room: its time limits and how many members it holds (requirements FR-ROOM-03, FR-ROOM-10, FR-ROOM-11,
+// FR-CONN-01).
+public record RoomPolicy(Duration maxLifetime, Duration emptyTimeout, Duration reconnectGrace, int capacity) {
 
     public static RoomPolicy standard() {
-        return new RoomPolicy(Duration.ofHours(4), Duration.ofMinutes(15), Duration.ofSeconds(30));
+        return new RoomPolicy(Duration.ofHours(4), Duration.ofMinutes(15), Duration.ofSeconds(30), 6);
     }
 
     public Instant expiresAt(Instant createdAt) {

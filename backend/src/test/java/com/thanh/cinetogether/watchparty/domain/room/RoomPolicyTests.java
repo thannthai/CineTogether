@@ -14,6 +14,11 @@ class RoomPolicyTests {
     private static final RoomPolicy POLICY = RoomPolicy.standard();
 
     @Test
+    void aRoomHoldsSixMembers() {
+        assertThat(POLICY.capacity()).isEqualTo(6);
+    }
+
+    @Test
     void aRoomExpiresFourHoursAfterItWasCreated() {
         assertThat(POLICY.expiresAt(NOW)).isEqualTo(NOW.plus(Duration.ofHours(4)));
     }

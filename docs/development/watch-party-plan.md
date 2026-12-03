@@ -91,7 +91,15 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         (`EmptyRoomClock`, `WatchRoom.changeEmptySince`). Commit `feat(backend): keep the empty-room clock after each operation`.
 - [ ] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại
       LEFT/EXPIRED/REMOVED (joined_at mới), kiểm sức chứa. **Test đồng thời**: nhiều người tranh chỗ cuối, chỉ một thắng
-      (lặp nhiều vòng như test upsert của `identity`).
+      (lặp nhiều vòng như test upsert của `identity`). Chỉ biến thể `inviteCode`; biến thể `roomId` làm ở 2.1. Tách nhỏ:
+  - [x] 1.5a Sức chứa ở **một chỗ** (`RoomPolicy.capacity`, 6) và quy tắc thuần "còn chỗ không" (`RoomCapacity`: đếm CONNECTED và
+        DISCONNECTED còn hạn). Commit `feat(backend): count how many slots a room has taken`.
+  - [ ] 1.5b Nền cho Join: `WatchRooms.findByInviteCode` (tra không khoá), `RoomMemberships.findByRoomIdAndUserId`, và hàm kích hoạt lại
+        thành viên (`RoomMembership.reactivate`: DISCONNECTED, `joined_at` mới, hạn 30 giây, xoá `connection_id`).
+  - [ ] 1.5c `Rooms.join(userId, inviteCode)` (tầng application, `apply` thật đầu tiên): mã sai thì lỗi; người mới thì giữ chỗ; người đã có
+        chỗ hợp lệ thì dùng lại và **không kéo dài hạn**; LEFT/EXPIRED/REMOVED thì kích hoạt lại; hết chỗ thì `ROOM_FULL`; phòng đã kết thúc.
+  - [ ] 1.5d Test đồng thời: nhiều luồng tranh chỗ cuối cùng, đúng một người vào được; lặp nhiều vòng.
+  - [ ] 1.5e Tầng web: `POST /api/v1/rooms/join` (`200`; lỗi `INVALID_INVITE` 404, `ROOM_FULL` 409, `ROOM_ENDED` 410, `VALIDATION_ERROR`, `401`).
 - [ ] 1.6 `GET /rooms/{roomId}` (snapshot): chỉ thành viên CONNECTED hoặc DISCONNECTED chưa hết hạn; `members` chỉ gồm slot
       hợp lệ; `hostUserId` null khi chờ Host; kèm `serverTime`.
 - [ ] 1.7 `POST /rooms/{roomId}/leave`: ba trường hợp A/B/C của Host (chuyển Host / chờ Host / kết thúc `LAST_MEMBER_LEFT`)
