@@ -72,7 +72,7 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.3c Tầng `web`: `POST /api/v1/rooms` trả `201` (`roomId`, `visibility`, `inviteCode`, `expiresAt`); lỗi `VALIDATION_ERROR`,
         `INVALID_SELECTION`, `401`, `503`; người trong token là Host và có membership giữ chỗ (`RoomsController`,
         `CreateRoomRequest`, `WatchPartyExceptionHandler`). Đã ghi `INVALID_SELECTION` (400) vào `api.md` §2.3 A. Commit `feat(backend): add POST /rooms to create a room`.
-- [ ] 1.4 Khung thao tác có khoá (`RoomOperations`): một transaction ngắn, khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới
+- [x] 1.4 Khung thao tác có khoá (`RoomOperations`): một transaction ngắn, khoá hàng phòng → kiểm hạn (ghi ENDED, commit, rồi mới
       trả `ROOM_ENDED`/410) → chuẩn hoá hết hạn → chạy thao tác → cập nhật `empty_since` → commit. Tách nhỏ:
   - [x] 1.4a Khoá hàng phòng (`WatchRooms.findByIdForUpdate`, `PESSIMISTIC_WRITE`). Test đồng thời: giao dịch thứ hai phải chờ đến khi
         giao dịch đầu commit; khoá phòng này không chặn phòng khác. Commit `feat(backend): lock a room row for the operations on it`.
@@ -87,7 +87,8 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.4e Nối chuẩn hoá vào `RoomOperations`: sau kiểm hạn phòng và trước `apply`, đọc các thành viên, đổi DISCONNECTED quá hạn
         thành EXPIRED (kèm `status_changed_at`, xoá hạn), cập nhật `host_user_id` (người kế nhiệm hoặc `NULL`); lưu cùng transaction,
         rollback cùng `apply` nếu lỗi (`RoomMemberships.findByRoomId`, `RoomMembership.expire`, `WatchRoom.changeHost`). Commit `feat(backend): bring a room up to date before an operation runs on it`.
-  - [ ] 1.4f Sau thao tác: `empty_since` được đặt khi không còn ai CONNECTED, xoá khi có.
+  - [x] 1.4f Sau thao tác: `empty_since` được đặt khi không còn ai CONNECTED, xoá khi có, giữ mốc cũ khi phòng vẫn trống
+        (`EmptyRoomClock`, `WatchRoom.changeEmptySince`). Commit `feat(backend): keep the empty-room clock after each operation`.
 - [ ] 1.5 `POST /rooms/join` bằng `inviteCode`: dùng lại membership, không kéo dài giữ chỗ khi gọi lặp, kích hoạt lại
       LEFT/EXPIRED/REMOVED (joined_at mới), kiểm sức chứa. **Test đồng thời**: nhiều người tranh chỗ cuối, chỉ một thắng
       (lặp nhiều vòng như test upsert của `identity`).

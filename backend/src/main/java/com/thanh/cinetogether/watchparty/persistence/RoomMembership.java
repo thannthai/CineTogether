@@ -65,6 +65,10 @@ public class RoomMembership {
         return id;
     }
 
+    public MembershipStatus getStatus() {
+        return status;
+    }
+
     // The member as the domain rules see it.
     public MemberState toState() {
         return new MemberState(id, userId, status, joinedAt, reconnectDeadlineAt);

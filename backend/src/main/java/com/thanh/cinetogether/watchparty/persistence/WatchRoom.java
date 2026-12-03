@@ -100,6 +100,11 @@ public class WatchRoom {
         return emptySince;
     }
 
+    // Null while somebody is connected; otherwise the moment the room became empty.
+    public void changeEmptySince(Instant emptySince) {
+        this.emptySince = emptySince;
+    }
+
     // A new Host, or null when nobody can take over and the room awaits one.
     public void changeHost(UUID newHostUserId) {
         this.hostUserId = newHostUserId;

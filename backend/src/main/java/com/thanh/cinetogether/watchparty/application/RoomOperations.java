@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.thanh.cinetogether.watchparty.domain.membership.MembershipStatus;
 import com.thanh.cinetogether.watchparty.domain.membership.RoomNormalization;
+import com.thanh.cinetogether.watchparty.domain.room.EmptyRoomClock;
 import com.thanh.cinetogether.watchparty.domain.room.EndReason;
 import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
 import com.thanh.cinetogether.watchparty.domain.room.RoomStatus;
@@ -61,7 +63,16 @@ public class RoomOperations {
             return new RoomOutcome.Ended<>(expired.get());
         }
         normalize(room, now);
-        return new RoomOutcome.Done<>(action.apply(room, now));
+        T result = action.apply(room, now);
+        updateEmptyClock(room, now);
+        return new RoomOutcome.Done<>(result);
+    }
+
+    // After the action, judged on what it did: the empty-room clock runs while nobody is connected (watch-party.md §7.4, step 3).
+    private void updateEmptyClock(WatchRoom room, Instant now) {
+        boolean someoneConnected = memberships.findByRoomId(room.getId()).stream()
+                .anyMatch(member -> member.getStatus() == MembershipStatus.CONNECTED);
+        room.changeEmptySince(EmptyRoomClock.next(room.getEmptySince(), someoneConnected, now));
     }
 
     // Brings the room up to date with the clock before anything is decided on it (watch-party.md §7.4, step 2): reservations
