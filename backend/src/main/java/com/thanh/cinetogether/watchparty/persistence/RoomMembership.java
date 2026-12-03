@@ -74,6 +74,15 @@ public class RoomMembership {
         return new MemberState(id, userId, status, joinedAt, reconnectDeadlineAt);
     }
 
+    // A member who had left, was removed or ran out comes back by joining again: the same row, a fresh reservation.
+    public void rejoin(Instant now, RoomPolicy policy) {
+        this.status = MembershipStatus.DISCONNECTED;
+        this.joinedAt = now;
+        this.statusChangedAt = now;
+        this.connectionId = null;
+        this.reconnectDeadlineAt = policy.reconnectDeadline(now);
+    }
+
     // The reservation ran out: the slot is released. The schema allows an EXPIRED member neither a connection nor a deadline.
     public void expire(Instant now) {
         this.status = MembershipStatus.EXPIRED;

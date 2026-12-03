@@ -77,4 +77,19 @@ class WatchRoomsTests {
                 .param("id", roomId).query(Boolean.class).single()).isTrue();
     }
 
+
+    @Test
+    void aRoomIsFoundByItsInviteCode() {
+        UUID roomId = UUID.randomUUID();
+        String inviteCode = InviteCodes.secure().next();
+        watchRooms.saveAndFlush(WatchRoom.create(roomId, inviteCode, Visibility.PRIVATE, insertUser(), NOW, RoomPolicy.standard()));
+
+        assertThat(watchRooms.findByInviteCode(inviteCode)).hasValueSatisfying(room -> assertThat(room.getId()).isEqualTo(roomId));
+    }
+
+    @Test
+    void anUnknownInviteCodeFindsNoRoom() {
+        assertThat(watchRooms.findByInviteCode("no-such-code")).isEmpty();
+    }
+
 }

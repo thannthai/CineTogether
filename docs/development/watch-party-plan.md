@@ -94,8 +94,8 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
       (lặp nhiều vòng như test upsert của `identity`). Chỉ biến thể `inviteCode`; biến thể `roomId` làm ở 2.1. Tách nhỏ:
   - [x] 1.5a Sức chứa ở **một chỗ** (`RoomPolicy.capacity`, 6) và quy tắc thuần "còn chỗ không" (`RoomCapacity`: đếm CONNECTED và
         DISCONNECTED còn hạn). Commit `feat(backend): count how many slots a room has taken`.
-  - [ ] 1.5b Nền cho Join: `WatchRooms.findByInviteCode` (tra không khoá), `RoomMemberships.findByRoomIdAndUserId`, và hàm kích hoạt lại
-        thành viên (`RoomMembership.reactivate`: DISCONNECTED, `joined_at` mới, hạn 30 giây, xoá `connection_id`).
+  - [x] 1.5b Nền cho Join: `WatchRooms.findByInviteCode` (tra không khoá), `RoomMemberships.findByRoomIdAndUserId`, và hàm kích hoạt lại
+        thành viên (`RoomMembership.rejoin`: DISCONNECTED, `joined_at` mới, hạn 30 giây, xoá `connection_id`). Commit `feat(backend): find a room by its invite code and let a member rejoin`.
   - [ ] 1.5c `Rooms.join(userId, inviteCode)` (tầng application, `apply` thật đầu tiên): mã sai thì lỗi; người mới thì giữ chỗ; người đã có
         chỗ hợp lệ thì dùng lại và **không kéo dài hạn**; LEFT/EXPIRED/REMOVED thì kích hoạt lại; hết chỗ thì `ROOM_FULL`; phòng đã kết thúc.
   - [ ] 1.5d Test đồng thời: nhiều luồng tranh chỗ cuối cùng, đúng một người vào được; lặp nhiều vòng.

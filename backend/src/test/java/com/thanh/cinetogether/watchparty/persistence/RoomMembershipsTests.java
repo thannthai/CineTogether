@@ -89,4 +89,34 @@ class RoomMembershipsTests {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+
+    @Test
+    void theMembershipOfAUserInARoomIsFoundByRoomAndUser() {
+        UUID userId = insertUser();
+        UUID roomId = insertRoom(userId);
+        UUID membershipId = UUID.randomUUID();
+        memberships.saveAndFlush(RoomMembership.reserve(membershipId, roomId, userId, NOW, POLICY));
+
+        assertThat(memberships.findByRoomIdAndUserId(roomId, userId))
+                .hasValueSatisfying(found -> assertThat(found.getId()).isEqualTo(membershipId));
+    }
+
+    @Test
+    void anotherUserInTheSameRoomHasNoMembership() {
+        UUID host = insertUser();
+        UUID roomId = insertRoom(host);
+        memberships.saveAndFlush(RoomMembership.reserve(UUID.randomUUID(), roomId, host, NOW, POLICY));
+
+        assertThat(memberships.findByRoomIdAndUserId(roomId, insertUser())).isEmpty();
+    }
+
+    @Test
+    void theSameUserHasNoMembershipInAnotherRoom() {
+        UUID host = insertUser();
+        UUID roomId = insertRoom(host);
+        memberships.saveAndFlush(RoomMembership.reserve(UUID.randomUUID(), roomId, host, NOW, POLICY));
+
+        assertThat(memberships.findByRoomIdAndUserId(insertRoom(host), host)).isEmpty();
+    }
+
 }
