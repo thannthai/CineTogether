@@ -2,6 +2,8 @@ package com.thanh.cinetogether.watchparty.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -9,9 +11,15 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.thanh.cinetogether.catalog.MovieSelectionCheck;
+import com.thanh.cinetogether.watchparty.domain.membership.MemberState;
+import com.thanh.cinetogether.watchparty.domain.membership.MembershipRules;
+import com.thanh.cinetogether.watchparty.domain.membership.RoomCapacity;
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidSelectionException;
 import com.thanh.cinetogether.watchparty.domain.playback.MovieSelection;
+import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
 import com.thanh.cinetogether.watchparty.domain.room.InviteCodes;
+import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
+import com.thanh.cinetogether.watchparty.domain.room.RoomFullException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
 import com.thanh.cinetogether.watchparty.domain.room.Visibility;
 import com.thanh.cinetogether.watchparty.persistence.RoomMembership;
@@ -27,6 +35,7 @@ public class Rooms {
     private final WatchRooms watchRooms;
     private final RoomMemberships memberships;
     private final RoomPlaybackStates playbackStates;
+    private final RoomOperations operations;
     private final MovieSelectionCheck selectionCheck;
     private final RoomPolicy policy;
     private final InviteCodes inviteCodes;
@@ -34,16 +43,66 @@ public class Rooms {
     private final TransactionTemplate transaction;
 
     Rooms(WatchRooms watchRooms, RoomMemberships memberships, RoomPlaybackStates playbackStates,
-          MovieSelectionCheck selectionCheck, RoomPolicy policy, InviteCodes inviteCodes, Clock clock,
+          RoomOperations operations, MovieSelectionCheck selectionCheck, RoomPolicy policy, InviteCodes inviteCodes, Clock clock,
           PlatformTransactionManager transactionManager) {
         this.watchRooms = watchRooms;
         this.memberships = memberships;
         this.playbackStates = playbackStates;
+        this.operations = operations;
         this.selectionCheck = selectionCheck;
         this.policy = policy;
         this.inviteCodes = inviteCodes;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
+    }
+
+    // Joins a room by its invitation code: the user gets a seat reserved for the length of the reconnect deadline.
+    public JoinedRoom join(UUID userId, String inviteCode) {
+        // The code is not the key of the room, so the room is found first, without a lock; RoomOperations then locks it by id.
+        WatchRoom found = watchRooms.findByInviteCode(inviteCode).orElseThrow(InvalidInviteException::new);
+
+        // The lambda is the action: the work of Join, run by the frame once the room is locked, checked and normalized.
+        RoomOutcome<JoinedRoom> outcome = operations.run(found.getId(), (room, now) -> joinLocked(room, userId, now));
+
+        // The frame has finished its transaction here, so these exceptions cannot undo what it saved (such as an ENDED).
+        return switch (outcome) {
+            case RoomOutcome.Done<JoinedRoom> done -> done.value();
+            case RoomOutcome.Ended<JoinedRoom> ended -> throw new RoomEndedException(ended.reason());
+            case RoomOutcome.NotFound<JoinedRoom> notFound -> throw new InvalidInviteException();
+        };
+    }
+
+    // Runs inside the frame's transaction, with the room locked and up to date.
+    private JoinedRoom joinLocked(WatchRoom room, UUID userId, Instant now) {
+        Optional<RoomMembership> existing = memberships.findByRoomIdAndUserId(room.getId(), userId);
+
+        // Already seated (connected, or reserved and not past the deadline): answer with what it is, and do not extend it.
+        if (existing.isPresent() && holdsASeat(existing.get(), now)) {
+            return joinedRoom(room, existing.get());
+        }
+
+        List<MemberState> members = memberships.findByRoomId(room.getId()).stream().map(RoomMembership::toState).toList();
+        if (!RoomCapacity.hasFreeSlot(members, policy.capacity(), now)) {
+            throw new RoomFullException();
+        }
+
+        if (existing.isPresent()) {
+            // Left, removed or ran out: the same row comes back with a fresh reservation.
+            existing.get().rejoin(now, policy);
+            return joinedRoom(room, existing.get());
+        }
+        RoomMembership reserved = memberships.save(RoomMembership.reserve(UUID.randomUUID(), room.getId(), userId, now, policy));
+        return joinedRoom(room, reserved);
+    }
+
+    private static boolean holdsASeat(RoomMembership member, Instant now) {
+        MemberState state = member.toState();
+        return MembershipRules.occupiesSlot(state.status(), state.reconnectDeadlineAt(), now);
+    }
+
+    private static JoinedRoom joinedRoom(WatchRoom room, RoomMembership member) {
+        MemberState state = member.toState();
+        return new JoinedRoom(room.getId(), state.membershipId(), state.status(), state.reconnectDeadlineAt());
     }
 
     // Creates the room, the creator's reserved seat and the first playback state, or nothing at all.

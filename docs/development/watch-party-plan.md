@@ -96,8 +96,9 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         DISCONNECTED còn hạn). Commit `feat(backend): count how many slots a room has taken`.
   - [x] 1.5b Nền cho Join: `WatchRooms.findByInviteCode` (tra không khoá), `RoomMemberships.findByRoomIdAndUserId`, và hàm kích hoạt lại
         thành viên (`RoomMembership.rejoin`: DISCONNECTED, `joined_at` mới, hạn 30 giây, xoá `connection_id`). Commit `feat(backend): find a room by its invite code and let a member rejoin`.
-  - [ ] 1.5c `Rooms.join(userId, inviteCode)` (tầng application, `apply` thật đầu tiên): mã sai thì lỗi; người mới thì giữ chỗ; người đã có
-        chỗ hợp lệ thì dùng lại và **không kéo dài hạn**; LEFT/EXPIRED/REMOVED thì kích hoạt lại; hết chỗ thì `ROOM_FULL`; phòng đã kết thúc.
+  - [x] 1.5c `Rooms.join(userId, inviteCode)` (tầng application, `apply` thật đầu tiên): mã sai thì lỗi; người mới thì giữ chỗ; người đã có
+        chỗ hợp lệ thì dùng lại và **không kéo dài hạn**; LEFT/EXPIRED/REMOVED thì vào lại trên cùng dòng; hết chỗ thì `ROOM_FULL`; phòng đã
+        kết thúc (`InvalidInviteException`, `RoomFullException`, `RoomEndedException`, `JoinedRoom`). Commit `feat(backend): join a room by its invitation code`.
   - [ ] 1.5d Test đồng thời: nhiều luồng tranh chỗ cuối cùng, đúng một người vào được; lặp nhiều vòng.
   - [ ] 1.5e Tầng web: `POST /api/v1/rooms/join` (`200`; lỗi `INVALID_INVITE` 404, `ROOM_FULL` 409, `ROOM_ENDED` 410, `VALIDATION_ERROR`, `401`).
 - [ ] 1.6 `GET /rooms/{roomId}` (snapshot): chỉ thành viên CONNECTED hoặc DISCONNECTED chưa hết hạn; `members` chỉ gồm slot
