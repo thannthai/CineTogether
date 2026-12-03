@@ -86,4 +86,20 @@ public class WatchRoom {
         return endReason;
     }
 
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    // Null while somebody is connected.
+    public Instant getEmptySince() {
+        return emptySince;
+    }
+
+    // The room is over for good. Hibernate saves the change when the transaction commits.
+    public void end(EndReason reason, Instant now) {
+        this.status = RoomStatus.ENDED;
+        this.endedAt = now;
+        this.endReason = reason;
+    }
+
 }

@@ -79,8 +79,8 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.4b Khung `RoomOperations.run(roomId, action)` trả kết quả `Done` / `Ended` / `NotFound` (kiểu sealed): phòng không có thì
         `NotFound`; phòng đã ENDED thì `Ended` và không chạy thao tác; phòng đang ACTIVE thì chạy thao tác, giữ khoá trong lúc chạy
         (`RoomOutcome`, `RoomAction`). Commit `feat(backend): add the frame for operations on a room`.
-  - [ ] 1.4c Hết hạn lười: phòng quá hạn được ghi ENDED (`MAX_LIFETIME` hoặc `EMPTY_TIMEOUT`, theo `RoomPolicy`), **commit**, rồi mới
-        trả `Ended`; việc từ chối không làm rollback ENDED.
+  - [x] 1.4c Hết hạn lười: phòng quá hạn được ghi ENDED (`MAX_LIFETIME` hoặc `EMPTY_TIMEOUT`, theo `RoomPolicy`), **commit**, rồi mới
+        trả `Ended`; việc từ chối không làm rollback ENDED (`WatchRoom.end`). Commit `feat(backend): end a room that is past a deadline when it is touched`.
   - [ ] 1.4d Chuẩn hoá hết hạn: quy tắc thuần (ai hết hạn giữ chỗ, Host còn đủ điều kiện không, người kế nhiệm), rồi nối vào
         `RoomOperations`: DISCONNECTED quá hạn thành EXPIRED; Host mất tư cách thì chuyển cho người kế nhiệm hoặc `host_user_id = NULL`.
   - [ ] 1.4e Sau thao tác: `empty_since` được đặt khi không còn ai CONNECTED, xoá khi có.
