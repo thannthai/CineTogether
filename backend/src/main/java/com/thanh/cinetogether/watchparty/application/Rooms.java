@@ -3,6 +3,7 @@ package com.thanh.cinetogether.watchparty.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,15 +12,19 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.thanh.cinetogether.catalog.MovieSelectionCheck;
+import com.thanh.cinetogether.identity.DisplayNameLookup;
 import com.thanh.cinetogether.watchparty.domain.membership.MemberState;
 import com.thanh.cinetogether.watchparty.domain.membership.MembershipRules;
+import com.thanh.cinetogether.watchparty.domain.membership.MembershipStatus;
 import com.thanh.cinetogether.watchparty.domain.membership.RoomCapacity;
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidSelectionException;
 import com.thanh.cinetogether.watchparty.domain.playback.MovieSelection;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
 import com.thanh.cinetogether.watchparty.domain.room.InviteCodes;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
+import com.thanh.cinetogether.watchparty.domain.room.MembershipRequiredException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomFullException;
+import com.thanh.cinetogether.watchparty.domain.room.RoomNotFoundException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
 import com.thanh.cinetogether.watchparty.domain.room.Visibility;
 import com.thanh.cinetogether.watchparty.persistence.RoomMembership;
@@ -37,23 +42,62 @@ public class Rooms {
     private final RoomPlaybackStates playbackStates;
     private final RoomOperations operations;
     private final MovieSelectionCheck selectionCheck;
+    private final DisplayNameLookup displayNames;
     private final RoomPolicy policy;
     private final InviteCodes inviteCodes;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     Rooms(WatchRooms watchRooms, RoomMemberships memberships, RoomPlaybackStates playbackStates,
-          RoomOperations operations, MovieSelectionCheck selectionCheck, RoomPolicy policy, InviteCodes inviteCodes, Clock clock,
+          RoomOperations operations, MovieSelectionCheck selectionCheck, DisplayNameLookup displayNames, RoomPolicy policy, InviteCodes inviteCodes, Clock clock,
           PlatformTransactionManager transactionManager) {
         this.watchRooms = watchRooms;
         this.memberships = memberships;
         this.playbackStates = playbackStates;
         this.operations = operations;
         this.selectionCheck = selectionCheck;
+        this.displayNames = displayNames;
         this.policy = policy;
         this.inviteCodes = inviteCodes;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
+    }
+
+    // The state of the room for a member who holds a seat in it. It runs in the frame like every operation on a room, so
+    // the room is locked and brought up to date with the clock first; nothing is changed by the action itself.
+    public RoomSnapshot snapshot(UUID userId, UUID roomId) {
+        RoomOutcome<RoomSnapshot> outcome = operations.run(roomId, (room, now) -> snapshotLocked(room, userId, now));
+        return switch (outcome) {
+            case RoomOutcome.Done<RoomSnapshot> done -> done.value();
+            case RoomOutcome.Ended<RoomSnapshot> ended -> throw new RoomEndedException(ended.reason());
+            case RoomOutcome.NotFound<RoomSnapshot> notFound -> throw new RoomNotFoundException();
+        };
+    }
+
+    // Runs inside the frame's transaction, with the room locked and up to date.
+    private RoomSnapshot snapshotLocked(WatchRoom room, UUID userId, Instant now) {
+        List<MemberState> seats = memberships.findByRoomId(room.getId()).stream().map(RoomMembership::toState)
+                .filter(member -> MembershipRules.occupiesSlot(member.status(), member.reconnectDeadlineAt(), now))
+                .toList();
+        MemberState mine = seats.stream().filter(member -> member.userId().equals(userId)).findFirst()
+                .orElseThrow(MembershipRequiredException::new);
+
+        Map<UUID, String> names = displayNames.displayNames(seats.stream().map(MemberState::userId).toList());
+        List<RoomSnapshot.Member> members = seats.stream()
+                .map(member -> new RoomSnapshot.Member(member.membershipId(), member.userId(),
+                        names.get(member.userId()), member.status(), member.joinedAt()))
+                .toList();
+        int connected = (int) seats.stream().filter(member -> member.status() == MembershipStatus.CONNECTED).count();
+
+        RoomPlaybackState state = playbackStates.findById(room.getId()).orElseThrow();
+        return new RoomSnapshot(
+                new RoomSnapshot.Room(room.getId(), room.getStatus(), room.getVisibility(), room.getHostUserId(),
+                        room.getInviteCode(), room.getExpiresAt(), policy.capacity(), seats.size(), connected),
+                members,
+                new RoomSnapshot.Me(mine.membershipId(), mine.status(), mine.reconnectDeadlineAt()),
+                new RoomSnapshot.Playback(state.selection(), state.getStatus(), state.getPositionMs(),
+                        state.getReferenceAt(), state.getVersion()),
+                now);
     }
 
     // Joins a room by its invitation code: the user gets a seat reserved for the length of the reconnect deadline.

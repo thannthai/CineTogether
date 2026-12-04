@@ -78,6 +78,14 @@ public class WatchRoom {
     }
 
     // Null while the room awaits a Host.
+    public String getInviteCode() {
+        return inviteCode;
+    }
+
+    public Visibility getVisibility() {
+        return visibility;
+    }
+
     public UUID getHostUserId() {
         return hostUserId;
     }

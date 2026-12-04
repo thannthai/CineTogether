@@ -67,6 +67,27 @@ public class RoomPlaybackState {
         return state;
     }
 
+    // The chosen movie, or null while none is chosen.
+    public MovieSelection selection() {
+        return movieExternalId == null ? null : new MovieSelection(providerKey, movieExternalId, episodeExternalId);
+    }
+
+    public PlaybackStatus getStatus() {
+        return status;
+    }
+
+    public long getPositionMs() {
+        return positionMs;
+    }
+
+    public Instant getReferenceAt() {
+        return referenceAt;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
     public UUID getRoomId() {
         return roomId;
     }
