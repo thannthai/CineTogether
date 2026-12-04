@@ -105,8 +105,13 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         người vào là chủ token (`JoinRoomRequest`, `RoomsController.join`, `WatchPartyExceptionHandler`). Ràng buộc trên yêu cầu dùng
         `@Valid` + `@NotBlank` (cả `CreateRoomRequest`), có handler chung `MethodArgumentNotValidException`; quy ước ghi ở
         `docs/architecture/conventions.md`. Commit `feat(backend): add POST /rooms/join and validate requests with Bean Validation`.
-- [ ] 1.6 `GET /rooms/{roomId}` (snapshot): chỉ thành viên CONNECTED hoặc DISCONNECTED chưa hết hạn; `members` chỉ gồm slot
+- [x] 1.6 `GET /rooms/{roomId}` (snapshot): chỉ thành viên CONNECTED hoặc DISCONNECTED chưa hết hạn; `members` chỉ gồm slot
       hợp lệ; `hostUserId` null khi chờ Host; kèm `serverTime`.
+  - [x] 1.6a Tầng application: `Rooms.snapshot(userId, roomId)` chạy trong khung `RoomOperations.run` (khoá, kiểm hạn, chuẩn hoá rồi mới đọc);
+        `RoomSnapshot`, `RoomNotFoundException`, `MembershipRequiredException` (người lạ, LEFT, REMOVED, EXPIRED, hết hạn giữ chỗ đều bị từ chối
+        như nhau); tên thành viên qua `identity.DisplayNameLookup` (kiểu public ở gốc module, một truy vấn). 12 test, `./gradlew test` 380 xanh.
+  - [x] 1.6b Tầng web: `GET /api/v1/rooms/{roomId}` (200; 403 `MEMBERSHIP_REQUIRED`, 404 `ROOM_NOT_FOUND`, 410 `ROOM_ENDED`, 401).
+  - [x] 1.6c Cập nhật `progress.md` và `api.md` §2.3 C (ghi 403/404/410). 386 test xanh.
 - [ ] 1.7 `POST /rooms/{roomId}/leave`: ba trường hợp A/B/C của Host (chuyển Host / chờ Host / kết thúc `LAST_MEMBER_LEFT`)
       và thành viên thường.
 - [ ] 1.8 `POST .../transfer-host`, `POST .../members/{id}/kick` (Host không tự kick), `POST .../end`; cả ba yêu cầu Host

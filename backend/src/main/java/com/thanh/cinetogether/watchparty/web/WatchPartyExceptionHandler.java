@@ -9,8 +9,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidSelectionException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
+import com.thanh.cinetogether.watchparty.domain.room.MembershipRequiredException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomFullException;
+import com.thanh.cinetogether.watchparty.domain.room.RoomNotFoundException;
 
 @RestControllerAdvice
 class WatchPartyExceptionHandler {
@@ -33,6 +35,16 @@ class WatchPartyExceptionHandler {
     @ExceptionHandler(RoomEndedException.class)
     ProblemDetail roomEnded(RoomEndedException exception) {
         return problem(HttpStatus.GONE, exception.getMessage(), "ROOM_ENDED");
+    }
+
+    @ExceptionHandler(RoomNotFoundException.class)
+    ProblemDetail roomNotFound(RoomNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, exception.getMessage(), "ROOM_NOT_FOUND");
+    }
+
+    @ExceptionHandler(MembershipRequiredException.class)
+    ProblemDetail membershipRequired(MembershipRequiredException exception) {
+        return problem(HttpStatus.FORBIDDEN, exception.getMessage(), "MEMBERSHIP_REQUIRED");
     }
 
     // The error format of docs/design/api.md §1.2: a problem+json body with a stable machine-readable code.

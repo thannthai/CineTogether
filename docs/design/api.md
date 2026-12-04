@@ -568,6 +568,10 @@ A disconnected member with a valid reservation can read the snapshot during reco
 
 Volume, fullscreen, and local buffering state are not synchronized through this response.
 
+A caller who holds no seat (never joined, left, was removed, or ran out of reservation time) receives
+`403 MEMBERSHIP_REQUIRED`, whatever the reason. An unknown room is `404 ROOM_NOT_FOUND`; an ended or expired room is
+`410 ROOM_ENDED`.
+
 #### D. Get Chat History
 
 ```http

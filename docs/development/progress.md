@@ -310,6 +310,22 @@ updated, with the user's approval, when that phase starts; an in-memory counter 
 sweeper for deadlines; a 1.5 second drift threshold to start with, tuned by testing; `catalog` exposes a small public check for a
 movie and episode. Next: phase 0 and step 1.1 (pure rules, test first). Nothing of the plan is implemented yet.
 
+Watch Party backend (2026-12-01 to 2026-12-04; `./gradlew test` 386 tests pass; the live checklist with a commit per step is
+`docs/development/watch-party-plan.md`): steps 1.1 to 1.5 of phase 1 are done and committed (22 commits are not pushed yet); step 1.6 is done and not committed yet.
+Module `watchparty` (`domain/{room,membership,playback}`, `application`, `persistence`, `infrastructure`, `web`). Pure rules:
+`MembershipRules`, `HostSuccession`, `RoomPolicy` (limits and the capacity of 6), `InviteCodes`, `RoomNormalization`, `RoomCapacity`,
+`EmptyRoomClock`. `POST /api/v1/rooms` (create) and `POST /api/v1/rooms/join` (by invitation code) and `GET /api/v1/rooms/{roomId}` (the room snapshot) work. The frame for every change to an
+existing room is `RoomOperations.run(roomId, action)`: one short transaction that locks the room row, then answers `NotFound`, `Ended`
+(a room past a deadline is saved as ENDED and refused, as a returned value so the saving is not rolled back) or `Done`, after
+bringing the members and the Host up to date with the clock, running the action (`Rooms.join` and `Rooms.snapshot`), and
+updating `empty_since`. Join is proven under concurrency (eight users, one last slot; ten rounds; the room lock removed on
+purpose makes the tests fail). Request fields are validated with `@Valid` and `@NotBlank` in `web/`, business rules stay in `domain/`
+(`docs/architecture/conventions.md`). The snapshot runs in that frame too (so the Host and the seats are up to date); only a member who holds a seat may read it, every
+other user gets 403 `MEMBERSHIP_REQUIRED`, and the display names come from `identity.DisplayNameLookup`. Next: 1.7 leave, 1.8 transfer, kick and end,
+1.9 access rules, 1.10 documentation. Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
+camera and microphone (last phase). Open items kept in this file: the Render health check restart, scheduled rooms, room name and
+capacity for later.
+
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
 show; the theme cover cards pick a recently updated movie of this year, not the best known one.
