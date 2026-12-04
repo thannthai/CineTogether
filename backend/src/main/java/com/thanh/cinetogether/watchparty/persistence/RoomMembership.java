@@ -83,6 +83,14 @@ public class RoomMembership {
         this.reconnectDeadlineAt = policy.reconnectDeadline(now);
     }
 
+    // The member gave up the seat. The schema allows a LEFT member neither a connection nor a deadline.
+    public void leave(Instant now) {
+        this.status = MembershipStatus.LEFT;
+        this.statusChangedAt = now;
+        this.connectionId = null;
+        this.reconnectDeadlineAt = null;
+    }
+
     // The reservation ran out: the slot is released. The schema allows an EXPIRED member neither a connection nor a deadline.
     public void expire(Instant now) {
         this.status = MembershipStatus.EXPIRED;

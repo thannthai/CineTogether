@@ -13,12 +13,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.thanh.cinetogether.catalog.MovieSelectionCheck;
 import com.thanh.cinetogether.identity.DisplayNameLookup;
+import com.thanh.cinetogether.watchparty.domain.membership.LeaveDecision;
+import com.thanh.cinetogether.watchparty.domain.membership.LeaveRules;
 import com.thanh.cinetogether.watchparty.domain.membership.MemberState;
 import com.thanh.cinetogether.watchparty.domain.membership.MembershipRules;
 import com.thanh.cinetogether.watchparty.domain.membership.MembershipStatus;
 import com.thanh.cinetogether.watchparty.domain.membership.RoomCapacity;
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidSelectionException;
 import com.thanh.cinetogether.watchparty.domain.playback.MovieSelection;
+import com.thanh.cinetogether.watchparty.domain.room.EndReason;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
 import com.thanh.cinetogether.watchparty.domain.room.InviteCodes;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
@@ -98,6 +101,42 @@ public class Rooms {
                 new RoomSnapshot.Playback(state.selection(), state.getStatus(), state.getPositionMs(),
                         state.getReferenceAt(), state.getVersion()),
                 now);
+    }
+
+    // A member gives up their seat. When the Host leaves, the room is handed over, left awaiting a Host, or ended
+    // (watch-party.md §5.2, cases A, B and C), all in the one transaction the frame holds.
+    public LeaveResult leave(UUID userId, UUID roomId) {
+        RoomOutcome<LeaveResult> outcome = operations.run(roomId, (room, now) -> leaveLocked(room, userId, now));
+        return switch (outcome) {
+            case RoomOutcome.Done<LeaveResult> done -> done.value();
+            case RoomOutcome.Ended<LeaveResult> ended -> throw new RoomEndedException(ended.reason());
+            case RoomOutcome.NotFound<LeaveResult> notFound -> throw new RoomNotFoundException();
+        };
+    }
+
+    // Runs inside the frame's transaction, with the room locked and up to date.
+    private LeaveResult leaveLocked(WatchRoom room, UUID userId, Instant now) {
+        RoomMembership leaver = memberships.findByRoomIdAndUserId(room.getId(), userId)
+                .filter(member -> holdsASeat(member, now))
+                .orElseThrow(MembershipRequiredException::new);
+
+        // The decision is taken on the rows as they are before the leaver is changed.
+        List<MemberState> members = memberships.findByRoomId(room.getId()).stream().map(RoomMembership::toState).toList();
+        LeaveDecision decision = LeaveRules.decide(userId, room.getHostUserId(), members, now);
+
+        leaver.leave(now);
+        switch (decision.kind()) {
+            case MEMBER_LEFT -> {
+            }
+            case HOST_TRANSFERRED -> room.changeHost(decision.newHostUserId());
+            case AWAITING_HOST -> room.changeHost(null);
+            case ROOM_ENDED -> room.end(EndReason.LAST_MEMBER_LEFT, now);
+        }
+        return new LeaveResult(switch (decision.kind()) {
+            case MEMBER_LEFT, AWAITING_HOST -> LeaveResult.Outcome.LEFT;
+            case HOST_TRANSFERRED -> LeaveResult.Outcome.HOST_TRANSFERRED;
+            case ROOM_ENDED -> LeaveResult.Outcome.ROOM_ENDED;
+        }, decision.newHostUserId());
     }
 
     // Joins a room by its invitation code: the user gets a seat reserved for the length of the reconnect deadline.
