@@ -112,8 +112,14 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
         như nhau); tên thành viên qua `identity.DisplayNameLookup` (kiểu public ở gốc module, một truy vấn). 12 test, `./gradlew test` 380 xanh.
   - [x] 1.6b Tầng web: `GET /api/v1/rooms/{roomId}` (200; 403 `MEMBERSHIP_REQUIRED`, 404 `ROOM_NOT_FOUND`, 410 `ROOM_ENDED`, 401).
   - [x] 1.6c Cập nhật `progress.md` và `api.md` §2.3 C (ghi 403/404/410). 386 test xanh.
-- [ ] 1.7 `POST /rooms/{roomId}/leave`: ba trường hợp A/B/C của Host (chuyển Host / chờ Host / kết thúc `LAST_MEMBER_LEFT`)
+- [x] 1.7 `POST /rooms/{roomId}/leave`: ba trường hợp A/B/C của Host (chuyển Host / chờ Host / kết thúc `LAST_MEMBER_LEFT`)
       và thành viên thường.
+  - [x] 1.7a Luật thuần `LeaveRules.decide` và `LeaveDecision` (`MEMBER_LEFT`, `HOST_TRANSFERRED`, `AWAITING_HOST`, `ROOM_ENDED`): chỉ xét những
+        người còn lại, người kế nhiệm theo `HostSuccession`, DISCONNECTED hết hạn không tính. 12 test, `./gradlew test` 398 xanh.
+  - [x] 1.7b Tầng application: `RoomMembership.leave`, `Rooms.leave`, `LeaveResult` (người không giữ chỗ: `MembershipRequiredException`, 403); A/B/C ghi đúng `host_user_id`, `end_reason`, `empty_since`. 12 test, `./gradlew test` 410 xanh.
+  - [x] 1.7c Tầng web: `POST /rooms/{roomId}/leave` trả `outcome` (`LEFT`, `HOST_TRANSFERRED`, `ROOM_ENDED`) và `newHostUserId` (`RoomsController.leave`; 403/404/410/400/401). 8 test.
+  - [x] 1.7d Test đồng thời (`RoomsLeaveConcurrencyTests`, 10 vòng mỗi test): Host và người CONNECTED cuối cùng cùng rời thì đúng một người kết thúc phòng; một người rời nhiều lần cùng lúc thì chỉ một lần thành công, còn lại 403. Đã kiểm tra đột biến: bỏ `@Lock` thì cả hai test đỏ. `./gradlew test` 420 xanh.
+  - [x] 1.7e Cập nhật `progress.md` và `api.md` §2.3 E (200 cho cả ba kết quả, 403/404/410). 420 test xanh.
 - [ ] 1.8 `POST .../transfer-host`, `POST .../members/{id}/kick` (Host không tự kick), `POST .../end`; cả ba yêu cầu Host
       **đang CONNECTED**. Test quyền (người không phải Host bị `HOST_ONLY`/403).
 - [ ] 1.9 Bảo mật: mọi `/rooms/**` cần token; thêm `RoomAccessRulesTests` (mẫu `CatalogAccessRulesTests`); lỗi trả

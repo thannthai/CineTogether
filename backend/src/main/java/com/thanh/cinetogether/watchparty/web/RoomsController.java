@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.thanh.cinetogether.watchparty.application.CreatedRoom;
 import com.thanh.cinetogether.watchparty.application.JoinedRoom;
+import com.thanh.cinetogether.watchparty.application.LeaveResult;
 import com.thanh.cinetogether.watchparty.application.RoomSnapshot;
 import com.thanh.cinetogether.watchparty.application.Rooms;
 
@@ -47,6 +48,12 @@ class RoomsController {
     @GetMapping("/{roomId}")
     RoomSnapshot snapshot(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
         return rooms.snapshot(UUID.fromString(jwt.getSubject()), roomId);
+    }
+
+    // The one who leaves is the token's subject; there is no body, so nobody can make someone else leave.
+    @PostMapping("/{roomId}/leave")
+    LeaveResult leave(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
+        return rooms.leave(UUID.fromString(jwt.getSubject()), roomId);
     }
 
 }

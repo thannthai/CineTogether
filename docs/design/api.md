@@ -632,6 +632,11 @@ Host Leave follows Watch Party Design §5.2 (Cases A–C) in a single transactio
 not
 require a separate API.
 
+Leave answers `200` in all three outcomes, including `ROOM_ENDED`: the room ending is the result of the call, not an error.
+A caller who holds no seat (never joined, already left, was removed, or ran out of reservation time) receives
+`403 MEMBERSHIP_REQUIRED`, so a second Leave after a successful one is refused. An unknown room is `404 ROOM_NOT_FOUND`;
+a room that had already ended or expired is `410 ROOM_ENDED`.
+
 #### F. Transfer Host
 
 ```http
