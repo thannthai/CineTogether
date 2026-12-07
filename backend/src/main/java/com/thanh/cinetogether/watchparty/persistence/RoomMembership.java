@@ -91,6 +91,15 @@ public class RoomMembership {
         this.reconnectDeadlineAt = null;
     }
 
+    // The Host removed the member: the slot is released and the old connection and reservation are no longer valid. The schema
+    // allows a REMOVED member neither a connection nor a deadline. Removal is not a ban: the member may Join again.
+    public void remove(Instant now) {
+        this.status = MembershipStatus.REMOVED;
+        this.statusChangedAt = now;
+        this.connectionId = null;
+        this.reconnectDeadlineAt = null;
+    }
+
     // The reservation ran out: the slot is released. The schema allows an EXPIRED member neither a connection nor a deadline.
     public void expire(Instant now) {
         this.status = MembershipStatus.EXPIRED;

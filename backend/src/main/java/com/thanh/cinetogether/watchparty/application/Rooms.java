@@ -13,6 +13,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.thanh.cinetogether.catalog.MovieSelectionCheck;
 import com.thanh.cinetogether.identity.DisplayNameLookup;
+import com.thanh.cinetogether.watchparty.domain.membership.HostAuthority;
 import com.thanh.cinetogether.watchparty.domain.membership.LeaveDecision;
 import com.thanh.cinetogether.watchparty.domain.membership.LeaveRules;
 import com.thanh.cinetogether.watchparty.domain.membership.MemberState;
@@ -22,7 +23,9 @@ import com.thanh.cinetogether.watchparty.domain.membership.RoomCapacity;
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidSelectionException;
 import com.thanh.cinetogether.watchparty.domain.playback.MovieSelection;
 import com.thanh.cinetogether.watchparty.domain.room.EndReason;
+import com.thanh.cinetogether.watchparty.domain.room.HostOnlyException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
+import com.thanh.cinetogether.watchparty.domain.room.InvalidTargetException;
 import com.thanh.cinetogether.watchparty.domain.room.InviteCodes;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
 import com.thanh.cinetogether.watchparty.domain.room.MembershipRequiredException;
@@ -101,6 +104,78 @@ public class Rooms {
                 new RoomSnapshot.Playback(state.selection(), state.getStatus(), state.getPositionMs(),
                         state.getReferenceAt(), state.getVersion()),
                 now);
+    }
+
+    // The Host ends the room for everyone. Only the connected Host may (the check runs first, under the room lock).
+    public void end(UUID userId, UUID roomId) {
+        RoomOutcome<Void> outcome = operations.run(roomId, (room, now) -> {
+            requireConnectedHost(room, userId, now);
+            room.end(EndReason.HOST_ENDED, now);
+            return null;
+        });
+        switch (outcome) {
+            case RoomOutcome.Done<Void> done -> { }
+            case RoomOutcome.Ended<Void> ended -> throw new RoomEndedException(ended.reason());
+            case RoomOutcome.NotFound<Void> notFound -> throw new RoomNotFoundException();
+        }
+    }
+
+    // The gate of every Host-only operation, run inside the frame's transaction: the room is locked and up to date, so the
+    // Host recorded on it and the members are what they are now, and nothing can change them before the operation is done.
+    // It returns the members it read, so the operation does not read them again.
+    private List<MemberState> requireConnectedHost(WatchRoom room, UUID userId, Instant now) {
+        List<MemberState> members = memberships.findByRoomId(room.getId()).stream().map(RoomMembership::toState).toList();
+        switch (HostAuthority.check(userId, room.getHostUserId(), members, now)) {
+            case ALLOWED -> { }
+            case MEMBERSHIP_REQUIRED -> throw new MembershipRequiredException();
+            case HOST_ONLY -> throw new HostOnlyException();
+        }
+        return members;
+    }
+
+    // The Host hands the room to another member who is connected now (FR-ROOM-06). The target id comes from the client, so it is
+    // looked for among the members of this very room: an id of another room, or an unknown one, is just not found.
+    public TransferResult transferHost(UUID userId, UUID roomId, UUID targetMembershipId) {
+        RoomOutcome<TransferResult> outcome = operations.run(roomId, (room, now) -> {
+            List<MemberState> members = requireConnectedHost(room, userId, now);
+            MemberState target = members.stream()
+                    .filter(member -> member.membershipId().equals(targetMembershipId))
+                    .findFirst()
+                    .orElseThrow(InvalidTargetException::new);
+            if (target.userId().equals(userId) || target.status() != MembershipStatus.CONNECTED) {
+                throw new InvalidTargetException();
+            }
+            room.changeHost(target.userId());
+            return new TransferResult(target.userId());
+        });
+        return switch (outcome) {
+            case RoomOutcome.Done<TransferResult> done -> done.value();
+            case RoomOutcome.Ended<TransferResult> ended -> throw new RoomEndedException(ended.reason());
+            case RoomOutcome.NotFound<TransferResult> notFound -> throw new RoomNotFoundException();
+        };
+    }
+
+    // The Host removes a member who holds a seat (connected, or reserved and not past the deadline). The target id comes from the
+    // client, so it is looked for among the members of this room only; the Host cannot remove themself.
+    public void kick(UUID userId, UUID roomId, UUID targetMembershipId) {
+        RoomOutcome<Void> outcome = operations.run(roomId, (room, now) -> {
+            List<MemberState> members = requireConnectedHost(room, userId, now);
+            MemberState target = members.stream()
+                    .filter(member -> member.membershipId().equals(targetMembershipId))
+                    .findFirst()
+                    .orElseThrow(InvalidTargetException::new);
+            boolean holdsASeat = MembershipRules.occupiesSlot(target.status(), target.reconnectDeadlineAt(), now);
+            if (target.userId().equals(userId) || !holdsASeat) {
+                throw new InvalidTargetException();
+            }
+            memberships.findById(targetMembershipId).orElseThrow().remove(now);
+            return null;
+        });
+        switch (outcome) {
+            case RoomOutcome.Done<Void> done -> { }
+            case RoomOutcome.Ended<Void> ended -> throw new RoomEndedException(ended.reason());
+            case RoomOutcome.NotFound<Void> notFound -> throw new RoomNotFoundException();
+        }
     }
 
     // A member gives up their seat. When the Host leaves, the room is handed over, left awaiting a Host, or ended
