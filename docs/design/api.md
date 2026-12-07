@@ -114,6 +114,7 @@ Core error codes:
 - `MEMBER_REMOVED`
 - `HOST_ONLY`
 - `INVALID_SELECTION`
+- `INVALID_TARGET` (`400`: the member a Host operation is aimed at cannot be used: not in this room, not eligible, or the Host themself)
 - `STALE_PLAYBACK_VERSION`
 - `MOVIE_NOT_FOUND`
 - `PROVIDER_UNAVAILABLE`
@@ -124,8 +125,10 @@ The frontend maps error codes to user-facing Vietnamese messages.
 
 A `401` always has the same body, whatever the reason (missing, malformed, expired, or wrongly signed token), so it does
 not reveal why a token was rejected. The reason is in the standard `WWW-Authenticate: Bearer error="invalid_token"`
-header. `UNAUTHENTICATED`, `VALIDATION_ERROR`, `MOVIE_NOT_FOUND` and `PROVIDER_UNAVAILABLE` are implemented; `FORBIDDEN` is implemented with the
-first feature that needs it.
+header. Implemented so far: `UNAUTHENTICATED`, `VALIDATION_ERROR`, `MOVIE_NOT_FOUND`, `PROVIDER_UNAVAILABLE`, `INVALID_SELECTION`,
+`INVALID_INVITE`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_ENDED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY` and `INVALID_TARGET`. Not implemented
+yet: `MEMBER_REMOVED`, `STALE_PLAYBACK_VERSION`, `RATE_LIMITED`, `AUTH_FAILED`, and the generic `FORBIDDEN`, which is used only if no more
+specific code applies.
 
 ## 2. REST API
 
@@ -659,7 +662,11 @@ Response:
 }
 ```
 
-The target must be another connected, eligible member.
+The target must be another member of this room who is `CONNECTED` now; a `DISCONNECTED` (reserved) member cannot take over.
+The target is looked for among the members of the room in the path only. A membership of another room, an unknown ID, a member
+without a seat, and the Host themself all answer `400 INVALID_TARGET`. A missing or malformed `targetMembershipId` is
+`400 VALIDATION_ERROR`. The permission is checked before the target: a caller who is not the connected Host receives
+`403 HOST_ONLY` whatever the target is.
 
 Host transfer must be atomic.
 
@@ -676,7 +683,8 @@ invalidated. The removed user may Join again with a valid invitation code, or by
 which
 requires a new REST Join and a new successful WebSocket `AUTH`.
 
-The Host cannot kick themselves.
+The Host cannot kick themselves. The target must hold a seat (`CONNECTED`, or `DISCONNECTED` with an unexpired deadline) in
+the room in the path; otherwise `400 INVALID_TARGET` (the same cases as Transfer Host). A removed member may Join again.
 
 #### H. End Room
 
@@ -688,7 +696,12 @@ Response: `204 No Content`
 
 The room transitions to `ENDED`.
 
-Protected room operations and chat access become unavailable.
+Protected room operations and chat access become unavailable. The room ends with `end_reason` `HOST_ENDED`.
+
+**Host-only operations (F, G, H).** The caller must be the Host and `CONNECTED`. A caller who holds no seat receives
+`403 MEMBERSHIP_REQUIRED`; a member who is not the Host, or the Host while only reserved (`DISCONNECTED`), receives
+`403 HOST_ONLY`; an unknown room is `404 ROOM_NOT_FOUND`; an ended or expired room is `410 ROOM_ENDED`. The Host is always the owner
+of the token. Closing the connection of a removed member and broadcasting the change come with the WebSocket (§3).
 
 All room mutations must validate the current room state and permissions on the server.
 

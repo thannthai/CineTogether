@@ -310,11 +310,11 @@ updated, with the user's approval, when that phase starts; an in-memory counter 
 sweeper for deadlines; a 1.5 second drift threshold to start with, tuned by testing; `catalog` exposes a small public check for a
 movie and episode. Next: phase 0 and step 1.1 (pure rules, test first). Nothing of the plan is implemented yet.
 
-Watch Party backend (2026-12-01 to 2026-12-04; `./gradlew test` 420 tests pass; the live checklist with a commit per step is
-`docs/development/watch-party-plan.md`): steps 1.1 to 1.7 of phase 1 are done and committed (nothing is pushed yet).
+Watch Party backend (2026-12-01 to 2026-12-05; `./gradlew test` 506 tests pass; the live checklist with a commit per step is
+`docs/development/watch-party-plan.md`): phase 1 (Room Management, steps 1.1 to 1.10) is done in the backend; steps 1.8 to 1.10 are not committed yet and nothing is pushed.
 Module `watchparty` (`domain/{room,membership,playback}`, `application`, `persistence`, `infrastructure`, `web`). Pure rules:
 `MembershipRules`, `HostSuccession`, `RoomPolicy` (limits and the capacity of 6), `InviteCodes`, `RoomNormalization`, `RoomCapacity`,
-`EmptyRoomClock`. `POST /api/v1/rooms` (create) and `POST /api/v1/rooms/join` (by invitation code) and `GET /api/v1/rooms/{roomId}` (the room snapshot) and `POST /api/v1/rooms/{roomId}/leave` work. The frame for every change to an
+`EmptyRoomClock`. `POST /api/v1/rooms` (create) and `POST /api/v1/rooms/join` (by invitation code) and `GET /api/v1/rooms/{roomId}` (the room snapshot) `POST /api/v1/rooms/{roomId}/leave`, `POST .../transfer-host`, `POST .../members/{membershipId}/kick` and `POST .../end` work. The frame for every change to an
 existing room is `RoomOperations.run(roomId, action)`: one short transaction that locks the room row, then answers `NotFound`, `Ended`
 (a room past a deadline is saved as ENDED and refused, as a returned value so the saving is not rolled back) or `Done`, after
 bringing the members and the Host up to date with the clock, running the action (`Rooms.join`, `Rooms.snapshot` and `Rooms.leave`), and
@@ -324,8 +324,15 @@ purpose makes the tests fail). Request fields are validated with `@Valid` and `@
 other user gets 403 `MEMBERSHIP_REQUIRED`, and the display names come from `identity.DisplayNameLookup`. Leave follows watch-party.md §5.2: the pure rule `LeaveRules` picks case A (a connected member takes over), B (the room awaits a Host)
 or C (the room ends with `LAST_MEMBER_LEFT`, answered as a 200 `ROOM_ENDED`); a user without a seat gets 403. Host and the last member
 leaving at once, and one user leaving several times at once, are proven with the room lock (removing it makes the tests fail).
-Next: 1.8 transfer, kick and end,
-1.9 access rules, 1.10 documentation. Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
+The three Host-only operations (transfer, kick, end) share one gate, `HostAuthority`
+(only the Host while `CONNECTED`; a stranger gets 403 `MEMBERSHIP_REQUIRED`, any other member or a reserved Host gets 403 `HOST_ONLY`), which runs
+under the room lock before the target is looked at; the target membership id is looked up among the members of that room only (else 400
+`INVALID_TARGET`, a code added to `api.md` with the user's approval). Two transfers at once commit one, and a transfer racing a kick of the same
+member never leaves a removed Host (the room lock removed on purpose makes both tests fail). `RoomAccessRulesTests` pins the security rules
+of `/rooms/**`. Because no WebSocket exists yet, no user is `CONNECTED` in real use (a REST Join only reserves a seat), so the Host-only
+endpoints work end to end only after phase 3; the tests insert `CONNECTED` rows with SQL. Not done in phase 1: closing the socket of a removed
+or replaced member and the `ROOM_CHANGED`, `ROOM_ENDED`, `MEMBER_KICKED` events (3.7), and a manual check with a real Supabase token. Next: phase 2
+(public rooms), which starts with joining a PUBLIC room by `roomId` (2.1). Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
 camera and microphone (last phase). Open items kept in this file: the Render health check restart, scheduled rooms, room name and
 capacity for later.
 

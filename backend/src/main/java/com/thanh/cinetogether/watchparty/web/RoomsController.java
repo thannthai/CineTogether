@@ -17,6 +17,7 @@ import com.thanh.cinetogether.watchparty.application.CreatedRoom;
 import com.thanh.cinetogether.watchparty.application.JoinedRoom;
 import com.thanh.cinetogether.watchparty.application.LeaveResult;
 import com.thanh.cinetogether.watchparty.application.RoomSnapshot;
+import com.thanh.cinetogether.watchparty.application.TransferResult;
 import com.thanh.cinetogether.watchparty.application.Rooms;
 
 import jakarta.validation.Valid;
@@ -54,6 +55,25 @@ class RoomsController {
     @PostMapping("/{roomId}/leave")
     LeaveResult leave(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
         return rooms.leave(UUID.fromString(jwt.getSubject()), roomId);
+    }
+
+    // Host-only (the room checks it): the Host is the token's subject, never something the client sends.
+    @PostMapping("/{roomId}/end")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void end(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId) {
+        rooms.end(UUID.fromString(jwt.getSubject()), roomId);
+    }
+
+    @PostMapping("/{roomId}/transfer-host")
+    TransferResult transferHost(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId,
+                                @Valid @RequestBody TransferHostRequest request) {
+        return rooms.transferHost(UUID.fromString(jwt.getSubject()), roomId, request.targetMembershipId());
+    }
+
+    @PostMapping("/{roomId}/members/{membershipId}/kick")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void kick(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID roomId, @PathVariable UUID membershipId) {
+        rooms.kick(UUID.fromString(jwt.getSubject()), roomId, membershipId);
     }
 
 }

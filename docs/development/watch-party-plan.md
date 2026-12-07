@@ -120,11 +120,18 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   - [x] 1.7c Tầng web: `POST /rooms/{roomId}/leave` trả `outcome` (`LEFT`, `HOST_TRANSFERRED`, `ROOM_ENDED`) và `newHostUserId` (`RoomsController.leave`; 403/404/410/400/401). 8 test.
   - [x] 1.7d Test đồng thời (`RoomsLeaveConcurrencyTests`, 10 vòng mỗi test): Host và người CONNECTED cuối cùng cùng rời thì đúng một người kết thúc phòng; một người rời nhiều lần cùng lúc thì chỉ một lần thành công, còn lại 403. Đã kiểm tra đột biến: bỏ `@Lock` thì cả hai test đỏ. `./gradlew test` 420 xanh.
   - [x] 1.7e Cập nhật `progress.md` và `api.md` §2.3 E (200 cho cả ba kết quả, 403/404/410). 420 test xanh.
-- [ ] 1.8 `POST .../transfer-host`, `POST .../members/{id}/kick` (Host không tự kick), `POST .../end`; cả ba yêu cầu Host
+- [x] 1.8 `POST .../transfer-host`, `POST .../members/{id}/kick` (Host không tự kick), `POST .../end`; cả ba yêu cầu Host
       **đang CONNECTED**. Test quyền (người không phải Host bị `HOST_ONLY`/403).
-- [ ] 1.9 Bảo mật: mọi `/rooms/**` cần token; thêm `RoomAccessRulesTests` (mẫu `CatalogAccessRulesTests`); lỗi trả
-      `problem+json`.
-- [ ] 1.10 Cập nhật `progress.md`, `setup.md` nếu cần; `./gradlew test` xanh. Tích milestone 3 khi đã kiểm.
+  - [x] 1.8a Cổng kiểm quyền thuần `HostAuthority` (`ALLOWED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY`: Host đang `CONNECTED` mới được) và `Rooms.end`
+        (`HostOnlyException`; kiểm quyền chạy dưới khoá phòng qua `requireConnectedHost`, dùng lại cho transfer và kick). 16 test, `./gradlew test` 436 xanh.
+  - [x] 1.8b `Rooms.transferHost`, `TransferResult`: đích tìm trong các thành viên của chính phòng này, phải là người khác và đang CONNECTED, không thì `InvalidTargetException` (400 `INVALID_TARGET`); kiểm quyền trước đích. 16 test, `./gradlew test` 452 xanh.
+  - [x] 1.8c `RoomMembership.remove` và `Rooms.kick`: Host không tự kick; đích tìm trong chính phòng này và phải giữ chỗ (CONNECTED hoặc DISCONNECTED còn hạn); bị kick thì giải phóng chỗ và vào lại được bằng mã mời. 17 test.
+  - [x] 1.8d Tầng web: `POST .../end` (204), `POST .../transfer-host` (200 `{hostUserId}`, `TransferHostRequest` với `@NotNull`), `POST .../members/{id}/kick` (204); `HOST_ONLY` 403, `INVALID_TARGET` 400. 14 test.
+  - [x] 1.8e Test đồng thời (`RoomsHostConcurrencyTests`, 10 vòng): hai transfer cùng lúc chỉ một thắng; transfer và kick cùng một người không bao giờ để lại Host bị kick. Đã kiểm tra đột biến: bỏ `@Lock` thì cả hai đỏ.
+  - [x] 1.8f `api.md`: mã `INVALID_TARGET`, `HOST_ONLY`, chi tiết 400/403/404/410 của F, G, H.
+- [x] 1.9 Bảo mật: mọi `/rooms/**` cần token; `RoomAccessRulesTests` (21 test: không token, token sai, token đúng đi tới phòng, preflight CORS); lỗi trả
+      `problem+json`. Đã kiểm tra đột biến: mở `anyRequest().permitAll()` thì 9 test đỏ.
+- [x] 1.10 Cập nhật `progress.md`; `setup.md` không đổi (không có lệnh mới); `./gradlew test` 506 xanh. Giai đoạn 1 xong ở phía backend (chưa kiểm tay bằng token Supabase thật; xem `progress.md`).
 
 ### Giai đoạn 2 — Public Room Discovery & Preview [milestone 4]
 - [ ] 2.1 `POST /rooms/join` bằng `roomId`: chỉ PUBLIC; PRIVATE hoặc không tồn tại đều `404 ROOM_NOT_FOUND`
@@ -230,7 +237,7 @@ Tài liệu cá nhân bằng tiếng Việt trong `docs/learning/` (**git bỏ q
 các luồng chính theo từng file và hàm (có sơ đồ), quy tắc nghiệp vụ, các quyết định thiết kế (chọn gì, vì sao, đánh đổi), tình huống
 biên và test bảo vệ. Viết dần, đối chiếu lại với code mỗi lần cập nhật.
 
-- [ ] Sau Giai đoạn 1 (Room Management): tổng quan module, tạo phòng, khung thao tác có khoá, hết hạn, vào phòng, rời phòng, Host.
+- [x] Sau Giai đoạn 1 (Room Management): tổng quan module, tạo phòng, khung thao tác có khoá, hết hạn, vào phòng, rời phòng, Host. (`docs/learning/giai-doan-1-room-management.md`, ngày 2026-12-05.)
 - [ ] Sau Giai đoạn 2: phòng công khai, xem trước, chống rò rỉ.
 - [ ] Sau Giai đoạn 3: WebSocket, kết nối, thay thế phiên, đồng bộ phát.
 - [ ] Sau Giai đoạn 4: chat, sweeper, khôi phục sau khởi động lại.
