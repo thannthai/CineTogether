@@ -134,8 +134,10 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
 - [x] 1.10 Cập nhật `progress.md`; `setup.md` không đổi (không có lệnh mới); `./gradlew test` 506 xanh. Giai đoạn 1 xong ở phía backend (chưa kiểm tay bằng token Supabase thật; xem `progress.md`).
 
 ### Giai đoạn 2 — Public Room Discovery & Preview [milestone 4]
-- [ ] 2.1 `POST /rooms/join` bằng `roomId`: chỉ PUBLIC; PRIVATE hoặc không tồn tại đều `404 ROOM_NOT_FOUND`
-      (không phân biệt được); hết hạn `410`.
+- [x] 2.1 `POST /rooms/join` bằng `roomId`: chỉ PUBLIC; PRIVATE hoặc không tồn tại đều `404 ROOM_NOT_FOUND`
+      (không phân biệt được); hết hạn `410`. `Rooms.joinPublic` dùng chung `joinFound`/`joinLocked` với join bằng mã; `JoinRoomRequest` đúng một trong
+      `inviteCode`/`roomId` (`@AssertTrue`, chi tiết lỗi `'joinTarget' ...`). 15 test mới, `./gradlew test` 521 xanh; đã kiểm tra đột biến (bỏ lọc PUBLIC, bỏ luật
+      "đúng một" thì 5 test đỏ).
 - [ ] 2.2 `GET /public-rooms/{roomId}` (không cần đăng nhập, không khoá): DTO **whitelist**
       (`roomId, hostDisplayName, selection, participantCount, capacity, available, createdAt`). Quy tắc
       `hostDisplayName`: null khi chờ Host hoặc Host đã quá hạn giữ chỗ, tính theo thời gian hiện tại.

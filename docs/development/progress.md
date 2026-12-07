@@ -310,7 +310,7 @@ updated, with the user's approval, when that phase starts; an in-memory counter 
 sweeper for deadlines; a 1.5 second drift threshold to start with, tuned by testing; `catalog` exposes a small public check for a
 movie and episode. Next: phase 0 and step 1.1 (pure rules, test first). Nothing of the plan is implemented yet.
 
-Watch Party backend (2026-12-01 to 2026-12-05; `./gradlew test` 506 tests pass; the live checklist with a commit per step is
+Watch Party backend (2026-12-01 to 2026-12-05; `./gradlew test` 521 tests pass; the live checklist with a commit per step is
 `docs/development/watch-party-plan.md`): phase 1 (Room Management, steps 1.1 to 1.10) is done in the backend; steps 1.8 to 1.10 are not committed yet and nothing is pushed.
 Module `watchparty` (`domain/{room,membership,playback}`, `application`, `persistence`, `infrastructure`, `web`). Pure rules:
 `MembershipRules`, `HostSuccession`, `RoomPolicy` (limits and the capacity of 6), `InviteCodes`, `RoomNormalization`, `RoomCapacity`,
@@ -331,8 +331,8 @@ under the room lock before the target is looked at; the target membership id is 
 member never leaves a removed Host (the room lock removed on purpose makes both tests fail). `RoomAccessRulesTests` pins the security rules
 of `/rooms/**`. Because no WebSocket exists yet, no user is `CONNECTED` in real use (a REST Join only reserves a seat), so the Host-only
 endpoints work end to end only after phase 3; the tests insert `CONNECTED` rows with SQL. Not done in phase 1: closing the socket of a removed
-or replaced member and the `ROOM_CHANGED`, `ROOM_ENDED`, `MEMBER_KICKED` events (3.7), and a manual check with a real Supabase token. Next: phase 2
-(public rooms), which starts with joining a PUBLIC room by `roomId` (2.1). Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
+or replaced member and the `ROOM_CHANGED`, `ROOM_ENDED`, `MEMBER_KICKED` events (3.7), and a manual check with a real Supabase token. Phase 2 (public rooms) has started: joining a PUBLIC room by `roomId` (2.1) works
+(`Rooms.joinPublic`; a PRIVATE room is answered exactly like an unknown id). Next: 2.2 to 2.4 (preview, list, leak tests). Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
 camera and microphone (last phase). Open items kept in this file: the Render health check restart, scheduled rooms, room name and
 capacity for later.
 

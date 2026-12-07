@@ -182,7 +182,7 @@ class JoinRoomEndpointTests {
         tokenFor("token-a", UUID.randomUUID());
 
         join("token-a", "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.detail").value("'inviteCode' must not be blank."));
+                .andExpect(jsonPath("$.detail").value("'joinTarget' must be exactly one of inviteCode and roomId."));
         join("token-a", "{\"inviteCode\":\"   \"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }

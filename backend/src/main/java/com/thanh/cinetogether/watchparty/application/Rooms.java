@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -218,15 +219,28 @@ public class Rooms {
     public JoinedRoom join(UUID userId, String inviteCode) {
         // The code is not the key of the room, so the room is found first, without a lock; RoomOperations then locks it by id.
         WatchRoom found = watchRooms.findByInviteCode(inviteCode).orElseThrow(InvalidInviteException::new);
+        return joinFound(found.getId(), userId, InvalidInviteException::new);
+    }
 
+    // Joins a PUBLIC room by its id (FR-PUB-06), with the same rules. A PRIVATE room is answered exactly like a room that does not
+    // exist, so nobody can find out by trying ids whether a private room has one.
+    public JoinedRoom joinPublic(UUID userId, UUID roomId) {
+        WatchRoom found = watchRooms.findById(roomId)
+                .filter(room -> room.getVisibility() == Visibility.PUBLIC)
+                .orElseThrow(RoomNotFoundException::new);
+        return joinFound(found.getId(), userId, RoomNotFoundException::new);
+    }
+
+    // The part both ways in share. {@code notFound} says what to throw if the room is gone by the time it is locked.
+    private JoinedRoom joinFound(UUID roomId, UUID userId, Supplier<RuntimeException> notFound) {
         // The lambda is the action: the work of Join, run by the frame once the room is locked, checked and normalized.
-        RoomOutcome<JoinedRoom> outcome = operations.run(found.getId(), (room, now) -> joinLocked(room, userId, now));
+        RoomOutcome<JoinedRoom> outcome = operations.run(roomId, (room, now) -> joinLocked(room, userId, now));
 
         // The frame has finished its transaction here, so these exceptions cannot undo what it saved (such as an ENDED).
         return switch (outcome) {
             case RoomOutcome.Done<JoinedRoom> done -> done.value();
             case RoomOutcome.Ended<JoinedRoom> ended -> throw new RoomEndedException(ended.reason());
-            case RoomOutcome.NotFound<JoinedRoom> notFound -> throw new InvalidInviteException();
+            case RoomOutcome.NotFound<JoinedRoom> gone -> throw notFound.get();
         };
     }
 

@@ -39,10 +39,12 @@ class RoomsController {
         return rooms.create(UUID.fromString(jwt.getSubject()), request.visibilityOrDefault(), request.movieSelection());
     }
 
-    // The user who joins is the token's subject, never something the client sends.
+    // The user who joins is the token's subject, never something the client sends. The request has already been checked to hold
+    // exactly one of the invitation code and the room id.
     @PostMapping("/join")
     JoinedRoom join(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody JoinRoomRequest request) {
-        return rooms.join(UUID.fromString(jwt.getSubject()), request.inviteCode());
+        UUID userId = UUID.fromString(jwt.getSubject());
+        return request.usesInviteCode() ? rooms.join(userId, request.inviteCode()) : rooms.joinPublic(userId, request.roomId());
     }
 
     // The reader is the token's subject; the room itself decides whether they hold a seat in it.
