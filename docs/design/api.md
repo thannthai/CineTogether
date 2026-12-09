@@ -718,6 +718,7 @@ authentication through `POST /rooms/join` with `roomId`.
 **List query parameters:** `page` (default `0`) and `size` (default `20`, maximum `50`). Rooms are ordered by newest
 `createdAt` first; the MVP has no search, filtering, or sorting options. The response uses the standard pagination
 envelope (`items`, `page`, `size`, `hasNext`).
+A `page` below `0`, or a `size` below `1` or above `50`, is refused with `400 VALIDATION_ERROR` (not silently cut), as in the movie list.
 
 `PublicRoomSummary`:
 

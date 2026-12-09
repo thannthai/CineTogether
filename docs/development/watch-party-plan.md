@@ -138,12 +138,17 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
       (không phân biệt được); hết hạn `410`. `Rooms.joinPublic` dùng chung `joinFound`/`joinLocked` với join bằng mã; `JoinRoomRequest` đúng một trong
       `inviteCode`/`roomId` (`@AssertTrue`, chi tiết lỗi `'joinTarget' ...`). 15 test mới, `./gradlew test` 521 xanh; đã kiểm tra đột biến (bỏ lọc PUBLIC, bỏ luật
       "đúng một" thì 5 test đỏ).
-- [ ] 2.2 `GET /public-rooms/{roomId}` (không cần đăng nhập, không khoá): DTO **whitelist**
+- [x] 2.2 `GET /public-rooms/{roomId}` (không cần đăng nhập, không khoá): DTO **whitelist**
       (`roomId, hostDisplayName, selection, participantCount, capacity, available, createdAt`). Quy tắc
       `hostDisplayName`: null khi chờ Host hoặc Host đã quá hạn giữ chỗ, tính theo thời gian hiện tại.
-- [ ] 2.3 `GET /public-rooms` (phân trang `page/size≤50`, mới nhất trước): chỉ PUBLIC, ACTIVE, còn hạn, `participantCount ≥ 1`.
-- [ ] 2.4 **Test rò rỉ (rủi ro cao):** không bao giờ lộ phòng PRIVATE, `inviteCode`, userId, membershipId, tên thành viên;
+- [x] 2.3 `GET /public-rooms` (phân trang `page/size≤50`, mới nhất trước): chỉ PUBLIC, ACTIVE, còn hạn, `participantCount ≥ 1`.
+- [x] 2.4 **Test rò rỉ (rủi ro cao):** không bao giờ lộ phòng PRIVATE, `inviteCode`, userId, membershipId, tên thành viên;
       phòng đã ENDED hoặc quá hạn không xuất hiện dù sweeper chưa chạy; Host hết hạn không lộ tên.
+      Chặng B (2.2 đến 2.4) làm cùng nhau: `PublicRooms` (preview, list; chỉ đọc, không khoá, không ghi ENDED), `PublicRoomQueries` (JdbcClient, chỉ chọn các cột của
+      `PublicRoomRow`), `PublicRoomSummary` và `PublicRoomPage` (whitelist), `PublicRoomPaging` (page ≥ 0, size 1 đến 50, ngoài khoảng thì 400 `VALIDATION_ERROR` như
+      danh sách phim), `PublicRoomsController`, `SecurityConfig` mở đúng hai đường GET. Test: `PublicRoomsTests` (19), `PublicRoomPagingTests`, `PublicRoomsEndpointTests` (12),
+      `PublicRoomsLeakTests` (8, tìm các giá trị mồi trong chuỗi JSON thô), `RoomAccessRulesTests` (+6). Đã kiểm tra đột biến 6 lần (bỏ lọc PUBLIC, bỏ luật chỗ của tên Host,
+      bỏ lọc hạn, tên của thành viên bất kỳ, `permitAll` quá rộng, bỏ hạn phòng rỗng): đều có test đỏ. `./gradlew test` 572 xanh.
 - [ ] 2.5 Rate limit `429 RATE_LIMITED` cho hai endpoint công khai (D3).
 - [ ] 2.6 Frontend: nối `/together` với API thật (thay `mockRooms`), xem trước phòng, nút "Vào phòng" (đăng nhập rồi quay
       lại đúng phòng).

@@ -118,6 +118,21 @@ class RoomAccessRulesTests {
         mockMvc.perform(request).andExpect(status().is(expectedStatus));
     }
 
+    // The public rooms are the one part of the rooms API open without a token, and only for reading: 200 and 404 mean the request got
+    // past security (a room that does not exist is 404), 401 means it was stopped there. Anything else under the path stays closed.
+    @ParameterizedTest(name = "{0} {1} without a token is {2}")
+    @CsvSource({
+            "GET,    /api/v1/public-rooms,                          200",
+            "GET,    /api/v1/public-rooms/" + ROOM + ",             404",
+            "POST,   /api/v1/public-rooms,                          401",
+            "POST,   /api/v1/public-rooms/" + ROOM + ",             401",
+            "DELETE, /api/v1/public-rooms/" + ROOM + ",             401",
+            "GET,    /api/v1/public-rooms/" + ROOM + "/anything,    401"
+    })
+    void thePublicRoomsAreOpenOnlyForReading(String method, String uri, int expectedStatus) throws Exception {
+        mockMvc.perform(request(HttpMethod.valueOf(method), uri)).andExpect(status().is(expectedStatus));
+    }
+
     // The browser asks first (preflight) before a POST with a token; the frontend origin must be allowed to.
     @Test
     void preflightForTheRoomsIsAllowedFromTheFrontendOrigin() throws Exception {
