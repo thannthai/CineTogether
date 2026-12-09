@@ -339,3 +339,19 @@ and Hibernate `validate` succeeds, which also checks that the `AppUser` entity m
 - `spring-modulith-starter-jpa` was removed because its `event_publication` entity failed `ddl-auto: validate` (no
   migration creates that table). If event publication is needed later, re-add the dependency together with a
   migration for the table whose columns match the entity.
+
+## Running the backend against a throwaway PostgreSQL (verified 2026-12-10)
+
+Useful to try the API by hand without `backend/.env` or the project's own database volume. The container is removed afterwards.
+
+```bash
+docker run -d --name cinetogether-manual-check -e POSTGRES_DB=cinetogether -e POSTGRES_USER=cinetogether \
+  -e POSTGRES_PASSWORD=manualcheck -p 127.0.0.1:55432:5432 postgres:17
+(cd backend && DB_URL=jdbc:postgresql://localhost:55432/cinetogether DB_USERNAME=cinetogether DB_PASSWORD=manualcheck \
+  SUPABASE_URL=https://test-project.invalid PORT=8099 ./gradlew bootRun)    # Flyway migrates, API on :8099
+curl -s http://localhost:8099/api/v1/public-rooms                          # public, no token: {"items":[],...}
+docker rm -f cinetogether-manual-check                                      # when done
+```
+
+`SUPABASE_URL` may be a placeholder here: the JWT keys are only fetched when a request carries a token. Rows (rooms, members) can be inserted with
+`docker exec -i cinetogether-manual-check psql -U cinetogether -d cinetogether`; endpoints that need a signed-in user still need a real Supabase token.

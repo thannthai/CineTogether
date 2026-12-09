@@ -310,7 +310,7 @@ updated, with the user's approval, when that phase starts; an in-memory counter 
 sweeper for deadlines; a 1.5 second drift threshold to start with, tuned by testing; `catalog` exposes a small public check for a
 movie and episode. Next: phase 0 and step 1.1 (pure rules, test first). Nothing of the plan is implemented yet.
 
-Watch Party backend (2026-12-01 to 2026-12-05; `./gradlew test` 572 tests pass; the live checklist with a commit per step is
+Watch Party backend (2026-12-01 to 2026-12-05; `./gradlew test` 584 tests pass; the live checklist with a commit per step is
 `docs/development/watch-party-plan.md`): phase 1 (Room Management, steps 1.1 to 1.10) is done in the backend; steps 1.8 to 1.10 are not committed yet and nothing is pushed.
 Module `watchparty` (`domain/{room,membership,playback}`, `application`, `persistence`, `infrastructure`, `web`). Pure rules:
 `MembershipRules`, `HostSuccession`, `RoomPolicy` (limits and the capacity of 6), `InviteCodes`, `RoomNormalization`, `RoomCapacity`,
@@ -335,8 +335,14 @@ or replaced member and the `ROOM_CHANGED`, `ROOM_ENDED`, `MEMBER_KICKED` events 
 (`Rooms.joinPublic`; a PRIVATE room is answered exactly like an unknown id). The public preview (`GET /api/v1/public-rooms/{roomId}`) and list (`GET /api/v1/public-rooms`) work without a token
 (2.2 to 2.4): read only (no lock; a room past a deadline is reported gone or left out of the list, never saved as ENDED here), answered from a
 whitelist DTO, with leak tests that look for sentinel values in the raw JSON. The deadline rule lives twice, in `RoomPolicy` (preview) and in the SQL of
-the list (needed for paging); `PublicRoomsTests.aListedRoomIsDescribedAsInThePreview` and the list tests keep them in step. Next: 2.5 (rate limit, needs
-a decision on how to tell clients apart) and 2.7. Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
+the list (needed for paging); `PublicRoomsTests.aListedRoomIsDescribedAsInThePreview` and the list tests keep them in step. The two public endpoints are rate limited (2.5): 60 requests per minute per client address, one count for both
+(`FixedWindowRateLimiter`, in memory, one instance; `429 RATE_LIMITED` with `Retry-After`; settings `app.rate-limit.public-rooms.*`). The tests set the limit far out of reach in
+`build.gradle.kts` and `PublicRoomsRateLimitTests` sets its own. Behind Render's proxy every client may look like the proxy's address until forwarded headers are trusted: to be
+checked on the deployed service (plan 6.3a). Phase 2 backend (2.1 to 2.5, 2.7) is done and was checked by hand on a real server over HTTP with a throwaway PostgreSQL (2026-12-10): the
+list and the preview answer as designed, a PRIVATE room answers like an unknown id, an ended room is 410, no invitation code, user id or private name appears, 60 requests
+pass and the next ones get 429 with `Retry-After`, and a protected endpoint is not limited. Not done: 2.6 (the `/together` page wired to the real API; proposed to move into phase 5 so
+the page is wired once, together with the WebSocket, waiting for the user's decision) and 6.3a (check the rate limit behind Render's proxy), so the "Public Room Discovery & Preview"
+milestone below stays unticked. Next: decide 2.6, then phase 3 (WebSocket and synchronized playback), which starts with the origin restriction listed under Blockers. Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
 camera and microphone (last phase). Open items kept in this file: the Render health check restart, scheduled rooms, room name and
 capacity for later.
 

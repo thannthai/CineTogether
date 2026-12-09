@@ -149,10 +149,15 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
       danh sách phim), `PublicRoomsController`, `SecurityConfig` mở đúng hai đường GET. Test: `PublicRoomsTests` (19), `PublicRoomPagingTests`, `PublicRoomsEndpointTests` (12),
       `PublicRoomsLeakTests` (8, tìm các giá trị mồi trong chuỗi JSON thô), `RoomAccessRulesTests` (+6). Đã kiểm tra đột biến 6 lần (bỏ lọc PUBLIC, bỏ luật chỗ của tên Host,
       bỏ lọc hạn, tên của thành viên bất kỳ, `permitAll` quá rộng, bỏ hạn phòng rỗng): đều có test đỏ. `./gradlew test` 572 xanh.
-- [ ] 2.5 Rate limit `429 RATE_LIMITED` cho hai endpoint công khai (D3).
+- [x] 2.5 Rate limit `429 RATE_LIMITED` cho hai endpoint công khai (D3). `FixedWindowRateLimiter` (domain, thuần, nhận `now`; cửa sổ cố định mỗi client, từ chối không kéo dài
+      cửa sổ, tự quên client đã hết cửa sổ), `PublicRoomsRateLimitInterceptor` (client = địa chỉ kết nối), `RateLimitedException` thành 429 kèm `Retry-After`; mặc định 60 yêu cầu
+      mỗi phút, cấu hình `app.rate-limit.public-rooms.*`, chung một hạn mức cho danh sách và xem trước. 12 test; đã kiểm tra đột biến 7 lần (có một đột biến lộ ra một test vô dụng
+      và đã sửa). Việc kiểm cách nhận diện client sau proxy của Render để lại ở 6.3.
 - [ ] 2.6 Frontend: nối `/together` với API thật (thay `mockRooms`), xem trước phòng, nút "Vào phòng" (đăng nhập rồi quay
       lại đúng phòng).
-- [ ] 2.7 Cập nhật `progress.md`. Tích milestone 4.
+- [x] 2.7 Cập nhật `progress.md`, `setup.md`; bản tổng hợp học `docs/learning/giai-doan-2-phong-cong-khai.md`. Kiểm tay trên server thật (`curl`, PostgreSQL tạm): đúng nội dung,
+      PRIVATE giống id bịa, 410 khi hết, không lộ bí mật, 60 yêu cầu qua rồi 429 kèm `Retry-After`. **Chưa tích milestone 4**: còn 2.6 (frontend) chờ bạn quyết (gộp vào Giai đoạn 5
+      hay làm ngay) và 6.3a (rate limit sau proxy).
 
 ### Giai đoạn 3 — WebSocket & Synchronized Playback [milestone 5]
 - [ ] 3.1 Cấu hình WebSocket native tại `/ws/rooms/{roomId}`; **giới hạn origin** (đang là blocker trong `progress.md`),
@@ -204,6 +209,8 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
 ### Giai đoạn 6 — Integration Testing & Deployment [milestone 8]
 - [ ] 6.1 Test tích hợp nhiều client (Testcontainers + WebSocket thật): tạo → vào → đồng bộ → chat → kick → Host rời → kết thúc.
 - [ ] 6.2 Kiểm tải nhẹ phòng 6 người; kiểm thời gian chờ (ngưỡng drift, ping/idle) và chốt giá trị.
+- [ ] 6.3a Kiểm rate limit của phòng công khai trên bản deploy: hai client khác nhau không dùng chung một hạn mức (cần tin địa chỉ chuyển tiếp đúng cách, `server.forward-headers-strategy`),
+      và một header `X-Forwarded-For` giả không né được giới hạn. Chưa làm được ở máy local.
 - [ ] 6.3 Deploy: Render hỗ trợ WebSocket (`wss`), cấu hình origin cho miền Vercel, kiểm instance ngủ/đánh thức
       (UptimeRobot giữ thức), biến môi trường mới.
 - [ ] 6.3b Sửa lỗi Render khởi động lại khi database chập chờn (ghi trong `progress.md`, mục Blockers): health check chỉ kiểm tra
@@ -245,7 +252,7 @@ các luồng chính theo từng file và hàm (có sơ đồ), quy tắc nghiệ
 biên và test bảo vệ. Viết dần, đối chiếu lại với code mỗi lần cập nhật.
 
 - [x] Sau Giai đoạn 1 (Room Management): tổng quan module, tạo phòng, khung thao tác có khoá, hết hạn, vào phòng, rời phòng, Host. (`docs/learning/giai-doan-1-room-management.md`, ngày 2026-12-05.)
-- [ ] Sau Giai đoạn 2: phòng công khai, xem trước, chống rò rỉ.
+- [x] Sau Giai đoạn 2: phòng công khai, xem trước, chống rò rỉ. (`docs/learning/giai-doan-2-phong-cong-khai.md`, ngày 2026-12-10.)
 - [ ] Sau Giai đoạn 3: WebSocket, kết nối, thay thế phiên, đồng bộ phát.
 - [ ] Sau Giai đoạn 4: chat, sweeper, khôi phục sau khởi động lại.
 - [ ] Cuối dự án: rà soát toàn bộ, thêm sơ đồ tổng và từ điển thuật ngữ.
