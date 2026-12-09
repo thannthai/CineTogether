@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidSelectionException;
 import com.thanh.cinetogether.watchparty.domain.room.HostOnlyException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
+import com.thanh.cinetogether.watchparty.domain.room.InvalidPagingException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidTargetException;
 import com.thanh.cinetogether.watchparty.domain.room.MembershipRequiredException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
@@ -57,6 +58,11 @@ class WatchPartyExceptionHandler {
     @ExceptionHandler(InvalidTargetException.class)
     ProblemDetail invalidTarget(InvalidTargetException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage(), "INVALID_TARGET");
+    }
+
+    @ExceptionHandler(InvalidPagingException.class)
+    ProblemDetail invalidPaging(InvalidPagingException exception) {
+        return problem(HttpStatus.BAD_REQUEST, exception.getMessage(), "VALIDATION_ERROR");
     }
 
     // The error format of docs/design/api.md §1.2: a problem+json body with a stable machine-readable code.

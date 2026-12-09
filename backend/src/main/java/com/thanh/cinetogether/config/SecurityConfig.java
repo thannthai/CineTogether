@@ -50,6 +50,8 @@ class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, "/api/v1/catalog/home", "/api/v1/movies",
                                 "/api/v1/movies/*/*").permitAll()
+                        // The public rooms are open to visitors without an account, for reading only. Joining a room still needs a token.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public-rooms", "/api/v1/public-rooms/*").permitAll()
                         // The hosting platform's health check has no token. Only the status is public. Uptime
                         // monitors usually probe with HEAD, so it is allowed next to GET.
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
