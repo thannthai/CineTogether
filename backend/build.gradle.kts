@@ -63,4 +63,7 @@ tasks.withType<Test> {
     // Tests must not depend on a developer's backend/.env. The JWT decoder only reads this URL lazily, so a
     // placeholder is enough (no test contacts Supabase).
     environment("SUPABASE_URL", "https://test-project.invalid")
+    // The public rooms are limited per client address; the tests share one address, so their limit is set far out of reach.
+    // PublicRoomsRateLimitTests sets its own small limit.
+    systemProperty("app.rate-limit.public-rooms.max-requests", "100000")
 }

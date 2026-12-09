@@ -36,6 +36,12 @@ app:
   cors:
     # Comma-separated browser origins allowed to call /api/**.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  rate-limit:
+    # The public rooms need no token, so each client (by connection address) may make this many requests per window, shared by the
+    # list and the preview; above it the answer is 429 RATE_LIMITED. In memory: right for one instance.
+    public-rooms:
+      max-requests: 60
+      window: 1m
   catalog:
     kkphim:
       base-url: https://phimapi.com

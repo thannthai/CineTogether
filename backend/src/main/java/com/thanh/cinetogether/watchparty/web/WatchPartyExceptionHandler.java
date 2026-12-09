@@ -2,12 +2,15 @@ package com.thanh.cinetogether.watchparty.web;
 
 import java.net.URI;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidSelectionException;
+import com.thanh.cinetogether.watchparty.domain.ratelimit.RateLimitedException;
 import com.thanh.cinetogether.watchparty.domain.room.HostOnlyException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidPagingException;
@@ -63,6 +66,14 @@ class WatchPartyExceptionHandler {
     @ExceptionHandler(InvalidPagingException.class)
     ProblemDetail invalidPaging(InvalidPagingException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage(), "VALIDATION_ERROR");
+    }
+
+    // 429 with how long to wait, in the standard Retry-After header (whole seconds).
+    @ExceptionHandler(RateLimitedException.class)
+    ResponseEntity<ProblemDetail> rateLimited(RateLimitedException exception) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(exception.getRetryAfterSeconds()))
+                .body(problem(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage(), "RATE_LIMITED"));
     }
 
     // The error format of docs/design/api.md §1.2: a problem+json body with a stable machine-readable code.

@@ -715,6 +715,13 @@ All room mutations must validate the current room state and permissions on the s
 Both endpoints are unauthenticated, read-only, and rate-limited (`429 RATE_LIMITED`). Joining still requires
 authentication through `POST /rooms/join` with `roomId`.
 
+**Rate limit.** Each client may make 60 requests per minute to these two endpoints together (one count for the list and the preview;
+settings `app.rate-limit.public-rooms.max-requests` and `app.rate-limit.public-rooms.window`). A client is told apart by the address of
+the connection. The window is fixed and starts at the client's first request; above the limit the answer is `429 RATE_LIMITED` with
+the standard `Retry-After` header (whole seconds until the window ends). The count is kept in memory, so it is right for a single
+backend instance. Behind a proxy the forwarded address must be trusted for clients to be told apart; this is to be checked on the
+deployed service.
+
 **List query parameters:** `page` (default `0`) and `size` (default `20`, maximum `50`). Rooms are ordered by newest
 `createdAt` first; the MVP has no search, filtering, or sorting options. The response uses the standard pagination
 envelope (`items`, `page`, `size`, `hasNext`).
