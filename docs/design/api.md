@@ -120,6 +120,7 @@ Core error codes:
 - `PROVIDER_UNAVAILABLE`
 - `RATE_LIMITED`
 - `AUTH_FAILED` (WebSocket `AUTH` rejected)
+- `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED`, `INTERNAL_ERROR` (WebSocket only, see §3.4; added 2026-12-11)
 
 The frontend maps error codes to user-facing Vietnamese messages.
 
@@ -127,8 +128,8 @@ A `401` always has the same body, whatever the reason (missing, malformed, expir
 not reveal why a token was rejected. The reason is in the standard `WWW-Authenticate: Bearer error="invalid_token"`
 header. Implemented so far: `UNAUTHENTICATED`, `VALIDATION_ERROR`, `MOVIE_NOT_FOUND`, `PROVIDER_UNAVAILABLE`, `INVALID_SELECTION`,
 `INVALID_INVITE`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_ENDED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY` and `INVALID_TARGET`. Not implemented
-yet: `MEMBER_REMOVED`, `STALE_PLAYBACK_VERSION`, `RATE_LIMITED`, `AUTH_FAILED`, and the generic `FORBIDDEN`, which is used only if no more
-specific code applies.
+yet: `MEMBER_REMOVED` and the generic `FORBIDDEN`, which is used only if no more specific code applies. The WebSocket also uses
+`STALE_PLAYBACK_VERSION`, `AUTH_FAILED` and `RATE_LIMITED` (see §3.4).
 
 ## 2. REST API
 
@@ -1038,13 +1039,23 @@ Supported reasons:
 
 #### COMMAND_ACK
 
-The server echoes the original `requestId` and includes the resulting playback version or message ID when applicable.
+The server echoes the original `requestId` and includes the resulting playback version or message ID when applicable. For a playback
+command the payload is `{"version": <the new version>}`; for a renewing `AUTH` it is empty. The accepted command is also announced to
+everyone connected (the sender included) as `PLAYBACK_UPDATED`, which may arrive before the `COMMAND_ACK`.
 
 #### ERROR
 
 The server provides a stable error code, readable message, and `requestId` where available.
 
 For stale playback commands, it may also include `currentVersion`.
+
+Payload: `{"code", "message", "currentVersion"?}`. Codes used on the socket: `AUTH_FAILED` (no or invalid token, `AUTH` not first, `AUTH`
+not received in time, a renewing token of another user), `TOKEN_EXPIRED`, `MEMBERSHIP_REQUIRED`, `ROOM_NOT_FOUND`, `ROOM_ENDED`,
+`HOST_ONLY`, `SESSION_REPLACED` (a command over a replaced connection), `STALE_PLAYBACK_VERSION`, `VALIDATION_ERROR` (a message or command
+that is not well formed or makes no sense), `INVALID_SELECTION`, `PROVIDER_UNAVAILABLE` (the movie of a `SELECT` could not be checked),
+`RATE_LIMITED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED` (`CHAT_SEND` until chat exists) and `INTERNAL_ERROR`. After an error that means the
+connection has no seat or the room is over (`MEMBERSHIP_REQUIRED`, `ROOM_NOT_FOUND`, `ROOM_ENDED`, `SESSION_REPLACED`, `TOKEN_EXPIRED`) and after
+any failure of the first `AUTH`, the server closes the socket.
 
 ### 3.5. Connection Security & Delivery
 
@@ -1060,6 +1071,17 @@ The backend must:
 - Apply input-size limits and reasonable rate limits.
 - Detect dead connections with WebSocket ping/idle timeouts and treat a detected loss as a disconnect, applied only if
   it matches the membership's current `connection_id`.
+
+**Limits and closing** (settings under `app.websocket`): a message of more than 16 KB closes the connection (1009); a new connection must send
+`AUTH` within 10 seconds and at most 200 connections may wait for their `AUTH` at once; a connection may send 60 messages per 10 seconds,
+the others get `RATE_LIMITED` and are not processed; the server pings every 20 seconds and takes a connection silent for 60 seconds for
+dead. A connection closed by the server for a policy reason uses code 1008; a room that ended or a member who left is closed with 1000;
+a malformed room ID in the path with 1007. The origin of the handshake must be one of `app.cors.allowed-origins` (otherwise `403`); a
+program that sends no `Origin` is accepted, since only browsers are made to send it and the token is what protects the room.
+
+A connection that is replaced (the same user opening the room elsewhere) receives `SESSION_REPLACED` and is closed. A member who is
+removed receives `MEMBER_KICKED` and is closed; one who leaves is closed. When the room ends every connection receives `ROOM_ENDED`
+and is closed. The `ROOM_SNAPSHOT` payload is the same `RoomSnapshot` as `GET /rooms/{roomId}`.
 
 The backend commits authoritative state before broadcasting realtime events.
 

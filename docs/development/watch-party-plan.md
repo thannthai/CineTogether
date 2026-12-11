@@ -154,30 +154,47 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
       mỗi phút, cấu hình `app.rate-limit.public-rooms.*`, chung một hạn mức cho danh sách và xem trước. 12 test; đã kiểm tra đột biến 7 lần (có một đột biến lộ ra một test vô dụng
       và đã sửa). Việc kiểm cách nhận diện client sau proxy của Render để lại ở 6.3.
 - [ ] 2.6 Frontend: nối `/together` với API thật (thay `mockRooms`), xem trước phòng, nút "Vào phòng" (đăng nhập rồi quay
-      lại đúng phòng).
+      lại đúng phòng). **Đã dời sang Giai đoạn 5 (quyết định 2026-12-10, chọn A):** chưa có WebSocket nên không ai `CONNECTED`, chỗ giữ của người tạo hết sau 30 giây và phòng biến khỏi
+      danh sách, nên trang sẽ trống; làm cùng tạo phòng (5.3) và trang phòng (5.4). Khi nối, bỏ tên phòng, tab "Sắp bắt đầu" và ô tìm kiếm khỏi trang mẫu (API không có).
 - [x] 2.7 Cập nhật `progress.md`, `setup.md`; bản tổng hợp học `docs/learning/giai-doan-2-phong-cong-khai.md`. Kiểm tay trên server thật (`curl`, PostgreSQL tạm): đúng nội dung,
       PRIVATE giống id bịa, 410 khi hết, không lộ bí mật, 60 yêu cầu qua rồi 429 kèm `Retry-After`. **Chưa tích milestone 4**: còn 2.6 (frontend) chờ bạn quyết (gộp vào Giai đoạn 5
       hay làm ngay) và 6.3a (rate limit sau proxy).
 
 ### Giai đoạn 3 — WebSocket & Synchronized Playback [milestone 5]
-- [ ] 3.1 Cấu hình WebSocket native tại `/ws/rooms/{roomId}`; **giới hạn origin** (đang là blocker trong `progress.md`),
-      kích thước tin nhắn tối đa.
-- [ ] 3.2 Sổ kết nối trong bộ nhớ (`connection_id` ↔ session); `AUTH` là tin đầu tiên; sai thì đóng socket, không lộ dữ liệu.
-      Dùng lại bộ giải mã JWT Supabase đã cấu hình (cùng kiểm issuer/audience).
-- [ ] 3.3 Giao dịch gắn kết nối (attach, dưới khoá phòng): đặt CONNECTED + `connection_id` mới, xoá hạn giữ chỗ và
+Đã rà lại và duyệt ngày 2026-12-11; bốn điểm bổ sung (đánh dấu **mới**) so với bản đầu. Làm liền cả giai đoạn theo yêu cầu của bạn.
+- [x] 3.1 Cấu hình WebSocket native tại `/ws/rooms/{roomId}`; **giới hạn origin** (đang là blocker trong `progress.md`, dùng chung `app.cors.allowed-origins`),
+      kích thước tin nhắn tối đa; mở đường bắt tay trong `SecurityConfig` (xác thực ở tin `AUTH`, không đặt token trên URL).
+- [x] 3.2 Sổ kết nối trong bộ nhớ (`connection_id` ↔ session, thêm chỉ mục theo phòng); `AUTH` là tin đầu tiên; sai thì đóng socket, không lộ dữ liệu.
+      Dùng lại `JwtDecoder` Supabase đã cấu hình (cùng kiểm issuer/audience). **Mới:** hạn chót cho `AUTH` và trần số socket chưa xác thực;
+      **giới hạn tốc độ tin nhắn theo kết nối** (tái dùng `FixedWindowRateLimiter`).
+- [x] 3.3 Giao dịch gắn kết nối (attach, dưới khoá phòng): đặt CONNECTED + `connection_id` mới, xoá hạn giữ chỗ và
       `empty_since`, **nếu phòng đang chờ Host thì người này thành Host** (một người thắng). Gửi `ROOM_SNAPSHOT`.
       Test đồng thời: hai người attach cùng lúc, chỉ một làm Host.
-- [ ] 3.4 Thay thế kết nối (cùng người, thiết bị khác): kết nối cũ nhận `SESSION_REPLACED`; tin ngắt kết nối muộn của
-      kết nối cũ **không** đánh dấu kết nối mới là DISCONNECTED (so khớp `connection_id`).
-- [ ] 3.5 `STATE_REQUEST` → `ROOM_SNAPSHOT`.
-- [ ] 3.6 `PLAYBACK_COMMAND` (`SELECT`, `PLAY`, `PAUSE`, `SEEK`) chỉ cho Host đang CONNECTED với đúng kết nối; kiểm
+- [x] 3.4 Thay thế kết nối (cùng người, thiết bị khác): kết nối cũ nhận `SESSION_REPLACED`; tin ngắt kết nối muộn của
+      kết nối cũ **không** đánh dấu kết nối mới là DISCONNECTED (so khớp `connection_id`). Detach khi socket đóng.
+- [x] 3.5 `STATE_REQUEST` → `ROOM_SNAPSHOT`.
+- [x] 3.6 `PLAYBACK_COMMAND` (`SELECT`, `PLAY`, `PAUSE`, `SEEK`) chỉ cho Host đang CONNECTED với đúng kết nối; kiểm
       `expectedVersion` (`STALE_PLAYBACK_VERSION`); `SELECT` validate provider **trước** transaction rồi kiểm lại dưới khoá;
-      version tăng đúng một lần; `SELECT` đặt PAUSED ở 0.
-- [ ] 3.7 Broadcast **sau commit**: `PLAYBACK_UPDATED`, `COMMAND_ACK`, `ERROR`. Nối `ROOM_CHANGED` / `ROOM_ENDED` /
-      `MEMBER_KICKED` vào các thao tác ở Giai đoạn 1 (kick đóng socket của người bị mời ra).
-- [ ] 3.8 Token hết hạn: `AUTH` mới trên cùng socket để gia hạn, không thì đóng; ping/idle phát hiện kết nối chết.
-- [ ] 3.9 Test: Host-only, lệnh quá cũ bị bỏ, người bị kick/thay thế không gửi được lệnh, phòng kết thúc từ chối lệnh.
-- [ ] 3.10 Cập nhật `progress.md`. Tích milestone 5 (phần backend; phần phát đồng bộ ở trình duyệt xem Giai đoạn 5).
+      version tăng đúng một lần; `SELECT` đặt PAUSED ở 0. Luật thuần `PlaybackRules` (unit test).
+- [x] 3.7 Broadcast **sau commit**: `PLAYBACK_UPDATED`, `COMMAND_ACK`, `ERROR`. Nối `ROOM_CHANGED` / `ROOM_ENDED` /
+      `MEMBER_KICKED` vào các thao tác ở Giai đoạn 1 (kick đóng socket của người bị mời ra). **Mới:** cách báo tin quyết định sớm: `Rooms`/`RoomOperations`
+      phát `RoomEvent` (Spring `ApplicationEventPublisher`) **sau khi** `run` đã commit, lớp `ws` lắng nghe; lớp ứng dụng không biết WebSocket.
+- [x] 3.8 Token hết hạn: `AUTH` mới trên cùng socket để gia hạn, không thì đóng; ping/idle phát hiện kết nối chết.
+- [x] 3.8b **Mới (kéo từ 4.4):** khôi phục khi khởi động, trước khi nhận WebSocket: CONNECTED → DISCONNECTED (giữ chỗ 30 giây, xoá `connection_id`), đặt `empty_since` khi cần.
+- [x] 3.9 Test: Host-only, lệnh quá cũ bị bỏ, người bị kick/thay thế không gửi được lệnh, phòng kết thúc từ chối lệnh.
+- [x] 3.10 Cập nhật `progress.md`, `api.md` §3, `setup.md`. **Milestone 5 vẫn để chưa tích** trong `progress.md`: phần backend xong, nhưng chưa kiểm tay `AUTH` bằng token Supabase thật và phần đồng bộ phát ở trình duyệt thuộc Giai đoạn 5.
+- Kết quả giai đoạn 3 (2026-12-11): `./gradlew test` 706 xanh. Mới: `PlaybackRules` (17 test); `Rooms.attach/detach/playbackCommand` (`RoomsAttachTests` 17, `RoomsDetachTests` 9,
+  `RoomsPlaybackCommandTests` 17, `RoomsRealtimeConcurrencyTests` 4: bỏ `@Lock` thì cả 4 đỏ); sự kiện `RoomEvent` phát sau commit (cả khung `RoomOperations` lẫn `Rooms`); lớp `ws`
+  (`RoomSocketHandler`, `RoomConnections`, `SocketMessenger`, `RoomEventBroadcaster`, `ConnectionWatchdog`, `WebSocketConfig`, `WebSocketProperties`); `StartupRecovery`.
+  Test: `RoomSocketTests` 36 (client WebSocket thật trên cổng thật), `RoomSocketLimitsTests` 4, `ConnectionWatchdogTests` 11, `StartupRecoveryTests` 7. Đã kiểm tra đột biến 9 điểm (một đột biến
+  sống sót đã lộ ra một test còn thiếu và đã thêm). Kiểm tay trên server thật (`curl`, client WebSocket của Node, PostgreSQL tạm): 101 với origin hợp lệ hoặc không có,
+  403 với origin lạ, `AUTH` sai thì `AUTH_FAILED` rồi đóng 1008, tin đầu không phải `AUTH` thì đóng, phòng sai id thì đóng 1007. **Chưa kiểm được** phần cần token Supabase thật
+  (AUTH thành công, attach, lệnh phát) bằng tay; phần đó chỉ được kiểm bằng test với `JwtDecoder` giả.
+  Về TDD: giai đoạn này test được viết cùng lúc với code, **không có lần chạy RED riêng** (kể cả `PlaybackRulesTests`); độ tin cậy đến từ kiểm tra đột biến (bỏ khoá làm 4 test đồng thời đỏ; 9/9 đột
+  biến bị bắt sau khi thêm test còn thiếu). Chưa có test riêng cho: nhánh `detach` ngay khi socket đóng giữa lúc `attach`, và việc đăng ký trước `attach` có thể làm sự kiện tới trước snapshot.
+  Hạn chế đã biết: tin phát đồng bộ trong luồng gọi, nên một `kick`, `end` hay `leave` qua REST có thể chờ tới 5 giây (giới hạn gửi) cho mỗi socket chậm.
+- Chưa làm trong giai đoạn này (nằm ở Giai đoạn 4): sweeper (4.3). Nên **không triển khai Giai đoạn 3 lên môi trường thật trước khi có 4.3**: không có sweeper thì việc chuyển Host sau 30 giây chỉ
+  xảy ra khi có ai chạm vào phòng và những người chỉ xem không nhận `HOST_CHANGED`.
 
 ### Giai đoạn 4 — Chat & Connection Recovery [milestone 6]
 - [ ] 4.1 `CHAT_SEND`: văn bản thuần, không rỗng, ≤1000 ký tự, chỉ thành viên CONNECTED; lưu rồi broadcast `CHAT_MESSAGE`;
@@ -187,7 +204,7 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
 - [ ] 4.3 Sweeper `@Scheduled` (D4) dùng chung đường chuyển trạng thái có khoá: DISCONNECTED quá hạn → EXPIRED (+ chuyển
       Host hoặc chờ Host), `EMPTY_TIMEOUT`, `MAX_LIFETIME`. Test: bộ hẹn giờ cũ **không** đóng phòng sau khi mọi người đã
       kết nối lại (kiểm lại trạng thái hiện tại).
-- [ ] 4.4 Khởi động lại backend (§3 "Startup Recovery"): chuyển CONNECTED → DISCONNECTED (giữ chỗ 30 giây, xoá
+- [ ] 4.4 (đã kéo sang 3.8b) Khởi động lại backend (§3 "Startup Recovery"): chuyển CONNECTED → DISCONNECTED (giữ chỗ 30 giây, xoá
       `connection_id`), đặt `empty_since` khi cần, trước khi nhận WebSocket. Test bằng cách khởi động lại context.
 - [ ] 4.5 Xoá tin nhắn trong 24 giờ sau khi phòng kết thúc (job dọn dẹp).
 - [ ] 4.6 Test các tình huống đua trong bảng `watch-party.md` §7.2 (leave / reconnect / transfer / expiry).

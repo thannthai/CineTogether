@@ -355,3 +355,19 @@ docker rm -f cinetogether-manual-check                                      # wh
 
 `SUPABASE_URL` may be a placeholder here: the JWT keys are only fetched when a request carries a token. Rows (rooms, members) can be inserted with
 `docker exec -i cinetogether-manual-check psql -U cinetogether -d cinetogether`; endpoints that need a signed-in user still need a real Supabase token.
+
+### Trying the room WebSocket by hand (verified 2026-12-11, with the backend above on :8099)
+
+The handshake needs no token; the origin must be allowed (`CORS_ALLOWED_ORIGINS`, `http://localhost:5173` by default), and a program that sends no `Origin` is accepted.
+
+```bash
+ROOM=aaaaaaaa-0000-4000-8000-000000000001
+curl -s -i -m 2 -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
+  -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" -H "Origin: http://localhost:5173" http://localhost:8099/ws/rooms/$ROOM | head -1   # HTTP/1.1 101
+# the same with -H "Origin: http://evil.example" answers 403
+node -e 'const w=new WebSocket("ws://localhost:8099/ws/rooms/'$ROOM'");w.onopen=()=>w.send(JSON.stringify({type:"AUTH",requestId:"a1",payload:{accessToken:"x"}}));
+  w.onmessage=e=>console.log(e.data);w.onclose=e=>{console.log("closed",e.code);process.exit()}'   # ERROR AUTH_FAILED, then closed 1008
+```
+
+A successful `AUTH` needs a real Supabase access token (and a room in which that user holds a seat); this has not been tried by hand, only by the tests with a fake `JwtDecoder`.
+

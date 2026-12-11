@@ -310,7 +310,7 @@ updated, with the user's approval, when that phase starts; an in-memory counter 
 sweeper for deadlines; a 1.5 second drift threshold to start with, tuned by testing; `catalog` exposes a small public check for a
 movie and episode. Next: phase 0 and step 1.1 (pure rules, test first). Nothing of the plan is implemented yet.
 
-Watch Party backend (2026-12-01 to 2026-12-05; `./gradlew test` 584 tests pass; the live checklist with a commit per step is
+Watch Party backend (2026-12-01 to 2026-12-05; `./gradlew test` 706 tests pass; the live checklist with a commit per step is
 `docs/development/watch-party-plan.md`): phase 1 (Room Management, steps 1.1 to 1.10) is done in the backend; steps 1.8 to 1.10 are not committed yet and nothing is pushed.
 Module `watchparty` (`domain/{room,membership,playback}`, `application`, `persistence`, `infrastructure`, `web`). Pure rules:
 `MembershipRules`, `HostSuccession`, `RoomPolicy` (limits and the capacity of 6), `InviteCodes`, `RoomNormalization`, `RoomCapacity`,
@@ -341,8 +341,19 @@ the list (needed for paging); `PublicRoomsTests.aListedRoomIsDescribedAsInThePre
 checked on the deployed service (plan 6.3a). Phase 2 backend (2.1 to 2.5, 2.7) is done and was checked by hand on a real server over HTTP with a throwaway PostgreSQL (2026-12-10): the
 list and the preview answer as designed, a PRIVATE room answers like an unknown id, an ended room is 410, no invitation code, user id or private name appears, 60 requests
 pass and the next ones get 429 with `Retry-After`, and a protected endpoint is not limited. Not done: 2.6 (the `/together` page wired to the real API; proposed to move into phase 5 so
-the page is wired once, together with the WebSocket, waiting for the user's decision) and 6.3a (check the rate limit behind Render's proxy), so the "Public Room Discovery & Preview"
-milestone below stays unticked. Next: decide 2.6, then phase 3 (WebSocket and synchronized playback), which starts with the origin restriction listed under Blockers. Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
+the page is wired once, together with the WebSocket, decided on 2026-12-10: moved to phase 5, because with no WebSocket nobody is CONNECTED and a room leaves the list 30 seconds after it is created) and 6.3a (check the rate limit behind Render's proxy), so the "Public Room Discovery & Preview"
+milestone below stays unticked. Phase 3 (WebSocket and synchronized playback, backend) is done (2026-12-11). The room socket is `/ws/rooms/{roomId}` (origins limited to
+`app.cors.allowed-origins`, no token in the handshake). The first message must be `AUTH`: the token is checked with the same `JwtDecoder` as the API and, under the room lock
+(`RoomOperations.run` with `Rooms.attach` as the action), the member becomes CONNECTED through a new `connection_id` (the first to attach to a room awaiting a Host becomes
+the Host; a second device replaces the first, which gets `SESSION_REPLACED`). A close only releases the member if it is still their current connection, so the late close of a
+replaced one changes nothing. The Host's `PLAYBACK_COMMAND` (`SELECT`, `PLAY`, `PAUSE`, `SEEK`) is checked under the lock (connected Host, over the current connection) and ruled by the
+pure `PlaybackRules` (`expectedVersion`, one version per accepted command). What happened is told only after the commit: `Rooms` and the frame publish `RoomEvent`s and `ws` listens
+(`RoomEventBroadcaster`), so the application knows nothing of WebSocket; kick, leave, end and transfer of phase 1 now close or notify the sockets. `ConnectionWatchdog` closes
+connections that never authenticate, whose token ran out, or that are silent, and pings the rest; a connection may send 60 messages per 10 seconds. `StartupRecovery` (moved up
+from 4.4) turns every CONNECTED member into a reservation before the first socket is accepted. Not done: chat (phase 4), the sweeper (4.3), the frontend. **Do not deploy phase 3 before
+the sweeper (4.3):** without it the Host failover after the grace only happens when somebody touches the room, and people who just watch do not get `HOST_CHANGED`. Not checked by
+hand: a successful `AUTH` with a real Supabase token (the tests use a fake `JwtDecoder`). Known limits: events are sent in the publishing thread, so a REST kick, end or leave can wait up to the 5 s send limit for each slow socket; two paths have no test of their own
+(detaching when the socket closed during `attach`, and the events that may reach a connection before its snapshot, which `version` makes harmless). The socket error codes `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED`, `INTERNAL_ERROR` and `SESSION_REPLACED`, accepting a handshake that sends no `Origin`, and the close-code scheme (`api.md` §3.4 and §3.5) were approved by the user on 2026-12-11. Next: phase 4 (chat, sweeper, cleanup). Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
 camera and microphone (last phase). Open items kept in this file: the Render health check restart, scheduled rooms, room name and
 capacity for later.
 
@@ -389,7 +400,6 @@ After Watch Party (decided 2026-11-28; none of these is started):
 
 ## Blockers
 
-- WebSocket origin restrictions are not configured yet (needed with the WebSocket milestone).
 - Production restarts when the database hiccups (seen 2026-12-01, to fix after Watch Party): Render's HTTP health check on
   `/actuator/health` timed out (5 seconds) because that endpoint checks the database, and Hikari had lost its connections
   (`This connection has been closed`, then `Connect timed out` to the Supabase pooler), so each check waited 15 to 30 seconds
