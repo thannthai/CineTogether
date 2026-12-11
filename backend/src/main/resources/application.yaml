@@ -36,6 +36,16 @@ app:
   cors:
     # Comma-separated browser origins allowed to call /api/**.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  websocket:
+    # The room WebSocket (api.md §3.5). First values, to be tuned by testing.
+    max-message-size: 16KB      # a bigger message closes the connection
+    auth-timeout: 10s           # a new connection must send AUTH within this time
+    max-pending: 200            # connections waiting for their AUTH at once
+    ping-interval: 20s
+    idle-timeout: 60s           # silent for this long (no message, no pong): taken for dead
+    max-messages: 60            # messages one connection may send per window
+    message-window: 10s
+    watchdog-interval: 1s
   rate-limit:
     # The public rooms need no token, so each client (by connection address) may make this many requests per window, shared by the
     # list and the preview; above it the answer is 429 RATE_LIMITED. In memory: right for one instance.
