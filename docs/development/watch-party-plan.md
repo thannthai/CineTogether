@@ -223,17 +223,29 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   đã sửa cho chấp nhận cả hai thứ tự. Chưa kiểm tay bằng token Supabase thật và chưa chạy sweeper trên server thật bằng tay.
 
 ### Giai đoạn 5 — Nối frontend vào backend thật
-- [ ] 5.1 `features/party/api`: REST (tạo, vào, snapshot, tin nhắn, leave, transfer, kick, end) bằng client có token
-      (`apiGetAuth`/`apiPatchAuth` là mẫu; thêm POST).
-- [ ] 5.2 Hook `useRoomSocket` (trong `hooks/`): kết nối, `AUTH`, gửi `requestId`, nhận sự kiện, tự kết nối lại có backoff,
-      dùng snapshot để khôi phục.
-- [ ] 5.3 Tạo phòng (chọn PRIVATE/PUBLIC, chọn phim) và đường `/join/:inviteCode` (giữ đích sau đăng nhập).
-- [ ] 5.4 `RoomPage`: thay `mockRoom` bằng dữ liệu thật; dùng lại `Player` của `features/watch` **qua `index.ts`**
-      (cần export thêm); đồng bộ phát theo trạng thái gốc (vị trí kỳ vọng = vị trí gốc + thời gian trôi), sửa lệch
-      theo ngưỡng (D5), xử lý autoplay bị chặn, buffer không dừng cả phòng.
-- [ ] 5.5 Chat thật, danh sách thành viên thật, Host: Đổi phim (`SELECT`), chuyển Host, mời ra, dialog Host rời (FR-ROOM-07).
-- [ ] 5.6 Các trạng thái đã vẽ: đang tải, đang đồng bộ, mất kết nối, phòng đầy, kết thúc, bị kick, phiên bị thay thế.
-- [ ] 5.7 Camera/micro: tạm ẩn cho tới Giai đoạn 7. Giữ test `lib/` thuần (parse, đồng bộ, thời gian) viết trước.
+Làm liền cả giai đoạn ngày 2026-12-11, theo hướng đã chốt: giữ mock `/rooms/:roomId` làm tham chiếu hình ảnh, nối API vào, tự làm các màn nhỏ còn thiếu theo cùng phong cách.
+- [x] 5.1 Nền chung (chặng A): `apiPostAuth` (và đọc phản hồi 204), thông báo lỗi tiếng Việt cho các mã của phòng, `features/party/api/{types,roomsApi}.ts` (tạo, vào bằng mã mời hoặc `roomId`,
+      snapshot, tin nhắn, rời, chuyển Host, mời ra, kết thúc, danh sách và xem trước phòng công khai).
+- [x] 5.2 Kết nối thời gian thực (chặng B): `lib/roomProtocol` (đọc và dựng tin), `lib/roomState` (reducer: bản ghi cũ không đè bản mới, tin chat không trùng, độ lệch đồng hồ từ `serverTime`),
+      `lib/backoff` (1, 2, 4, 8 rồi 15 giây có nhiễu), `lib/roomSocketClient` (lớp không phụ thuộc React: `AUTH`, gia hạn token mỗi 5 phút trên cùng socket, `requestId` cho lệnh, tự nối lại, dừng
+      hẳn khi bị mời ra, bị thay thế, phòng kết thúc, không còn là thành viên; kiểm thử bằng socket giả với đồng hồ giả), hook `useRoomSession` (tải lại lịch sử chat sau mỗi lần nối, hàng đợi lệnh
+      Host theo từng phiên bản).
+- [x] 5.3 Tạo và vào phòng (chặng C, gồm mục 2.6): `CreateRoomModal` (riêng tư hoặc công khai, có thể chọn phim ngay bằng `MoviePicker` tìm trong catalog), `/join/:inviteCode` (`JoinPage`,
+      đăng nhập xong tự vào đúng phòng), `JoinByLinkModal` (dán link hoặc mã), `/together` nối API thật (thẻ phòng, xem thêm, tự làm mới 15 giây, xem trước phòng), dải "Xem chung" ở trang chủ,
+      các nút "Xem cùng" của trang chủ, trang phim và hover mở trang tạo phòng với phim đã chọn. Đã bỏ tên phòng, tab "Sắp bắt đầu" và ô tìm kiếm (API không có), và nhãn "Sắp ra mắt".
+- [x] 5.4 `RoomPage` bỏ `mockRoom`: người, Host, trạng thái online, hạn phòng lấy từ snapshot. Phát đồng bộ (chặng E): `lib/syncMath` (vị trí kỳ vọng theo giờ server, ngưỡng lệch 1,5 giây, 0,4
+      giây ngay sau lệnh mới, không tua khi video đang đệm), `hooks/useRoomSync`, `features/watch` có `Player` và `Playback` nhận `RoomControl` (Host: play, pause, tua áp ngay lên video rồi gửi lệnh,
+      tua kéo thanh chỉ gửi lệnh cuối; người xem: khoá play, pause, tua, bỏ nút tập trước và sau), lớp phủ "Bấm để vào buổi xem" khi trình duyệt chặn tự phát.
+- [x] 5.5 Chat thật, danh sách người thật, Host: đổi phim (`SELECT`, chọn qua catalog, xác nhận cho cả phòng), chuyển Host, mời ra, dialog Host rời (chuyển Host rồi rời, rời, kết thúc phòng).
+- [x] 5.6 Các trạng thái: đang vào phòng, mất kết nối (banner, tự nối lại), phòng kết thúc (nêu lý do), bị mời ra, phiên bị thay thế ("Dùng ở đây"), không còn là thành viên ("Vào lại phòng" bằng mã
+      mời đã nhớ trong tab), không tìm thấy phòng, chưa đăng nhập; **cảnh báo sắp hết hạn** 15 phút trước (tính từ `expiresAt`, không viết cứng 4 giờ). `?preview=<loại>` chỉ có khi phát triển.
+- [x] 5.7 Camera và micro: đã ẩn khỏi mock (thanh `MediaBar` chỉ còn nút mở chat và người trên màn nhỏ; ô thành viên là avatar và tên) cho tới Giai đoạn 7.
+- Kết quả giai đoạn 5 (2026-12-11): `npm run lint` (không cảnh báo), `npm test` 228 test (trước đó 155), `npm run build` đều qua. `AuthProvider` chuyển lên `AuthRoot` ở gốc router để màn phòng dùng được.
+  Kiểm tay trên backend thật (PostgreSQL local, backend cổng 18080, Chrome với phiên đã đăng nhập của một tài khoản): tạo phòng công khai kèm phim, vào phòng, kết nối WebSocket và `AUTH` bằng token
+  Supabase thật, phát (DB: PLAYING, version 1), tua bằng thanh tiến trình (version 2, đúng vị trí), chat (lưu trong DB), tải lại trang (về đúng vị trí đang chiếu, lịch sử chat còn), phòng hiện trong
+  `/together`, xem trước và vào phòng, dialog Host rời và "Kết thúc phòng" (DB: ENDED, `HOST_ENDED`).
+  **Chưa kiểm tay được vì chỉ có một tài khoản:** hai người cùng phòng (người xem bị khoá điều khiển, đồng bộ giữa hai trình duyệt, chuyển Host, mời ra, thông báo bị mời ra, phiên bị thay thế), mất mạng
+  rồi nối lại, hết hạn phòng, lớp phủ khi trình duyệt chặn tự phát, giao diện điện thoại và máy tính bảng, Safari. Các mục này cần hai tài khoản và hai cửa sổ.
 
 ### Giai đoạn 6 — Integration Testing & Deployment [milestone 8]
 - [ ] 6.1 Test tích hợp nhiều client (Testcontainers + WebSocket thật): tạo → vào → đồng bộ → chat → kick → Host rời → kết thúc.

@@ -352,8 +352,7 @@ pure `PlaybackRules` (`expectedVersion`, one version per accepted command). What
 connections that never authenticate, whose token ran out, or that are silent, and pings the rest; a connection may send 60 messages per 10 seconds. `StartupRecovery` (moved up
 from 4.4) turns every CONNECTED member into a reservation before the first socket is accepted. Not done: the frontend. The sweeper (4.3), which was the reason not to deploy phase 3 without it, is now done (see phase 4 below). Not checked by
 hand: a successful `AUTH` with a real Supabase token (the tests use a fake `JwtDecoder`). Known limits: events are sent in the publishing thread, so a REST kick, end or leave can wait up to the 5 s send limit for each slow socket; two paths have no test of their own
-(detaching when the socket closed during `attach`, and the events that may reach a connection before its snapshot, which `version` makes harmless). The socket error codes `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED`, `INTERNAL_ERROR` and `SESSION_REPLACED`, accepting a handshake that sends no `Origin`, and the close-code scheme (`api.md` §3.4 and §3.5) were approved by the user on 2026-12-11. Phase 4 (chat, sweeper, cleanup) is done (2026-12-11). Next: phase 5 (the frontend wired to the real backend). Not done: the frontend wiring,
-camera and microphone (last phase). Open items kept in this file: the Render health check restart, scheduled rooms, room name and
+(detaching when the socket closed during `attach`, and the events that may reach a connection before its snapshot, which `version` makes harmless). The socket error codes `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED`, `INTERNAL_ERROR` and `SESSION_REPLACED`, accepting a handshake that sends no `Origin`, and the close-code scheme (`api.md` §3.4 and §3.5) were approved by the user on 2026-12-11. Phase 4 (chat, sweeper, cleanup) is done (2026-12-11). Phase 5 (the frontend wired to the real backend) is done except the checks that need two accounts. Next: those checks, then phase 6 (integration tests and deployment). Not done: camera and microphone (last phase). Open items kept in this file: the Render health check restart, scheduled rooms, room name and
 capacity for later.
 
 Phase 4 (chat and connection recovery, backend; 2026-12-11; `./gradlew test` 803 tests pass, 97 of them new): **the sweeper** (`RoomSweeper`, every 5 seconds, settings
@@ -368,6 +367,40 @@ stored once a room has ended). The contract changes (the `{messageId}` acknowled
 older test (`aCommandWithAnExpiredTokenIsRefused`) was made to accept either order. Mutation checks: dropping the `ACTIVE` filter of the sweep query, the room filter of the history query, the `ENDED` filter of the cleanup, and the
 room lock each turned tests red (4 of the 6 new race tests notice the lock removal). Not checked by hand: the sweeper running on a real server for minutes, and a successful `AUTH` with a real Supabase token. Milestone "Realtime Chat &
 Connection Recovery" stays unticked: the chat screen and the browser side belong to phase 5. Known limit: with two backend instances overlapping during a deploy both sweep; the room lock keeps that harmless.
+
+Phase 5 (the frontend wired to the real backend; 2026-12-11; frontend `npm run lint`, `npm test` 228 tests and `npm run build` pass): the room screen, `/together`, creating and joining a room
+now use the real API and the room WebSocket, with no sample data left in `features/party`. `RoomSocketClient` (plain TypeScript, tested with a fake socket and fake timers) owns the connection:
+`AUTH`, a fresh token sent every 5 minutes on the open socket, command acknowledgements, reconnecting with a growing delay, and stopping for good when the member is removed, replaced or the room ends;
+`useRoomSession` adds the room reducer, the chat history and a queue so Host commands are sent one at a time against the right version. The player of Watch Alone takes an optional `RoomControl`:
+the Host's controls move the video at once and are sent to the room (a drag on the progress bar sends only its last position), a viewer's play, pause and seek are disabled, and `useRoomSync` keeps every
+video within 1.5 seconds of the room's position (0.4 s right after a command; no seeking while the video is buffering; a click is asked for when the browser blocks autoplay). Rooms can be created from
+`/together`, the home strip and every "Xem cùng" button (the movie is carried in `?newRoom=provider~movie`); `/join/:inviteCode` signs the visitor in first and then joins; a member whose seat ran out can
+rejoin with the invitation code kept in the tab. A 15 minute warning shows before the room closes. Camera and microphone are hidden until phase 7. `AuthProvider` now sits above both layouts (`AuthRoot`).
+Checked by hand with one real account against the real backend and database: create (public, with a movie), connect, play (version 1), seek (version 2, stored position matched), chat (stored), reload
+(back at the right position, chat history restored), the room in the public list and its preview, the Host leave dialog and ending the room (`ENDED`, `HOST_ENDED`). **Not checked** (these need two
+accounts and two windows): two people in one room, the viewer lock, sync between two browsers, transfer, kick and its notice, a replaced session, losing and regaining the network, a room that expires,
+the autoplay-blocked overlay, phone and tablet layouts, Safari. The Public Room Discovery, WebSocket and Chat milestones stay unticked until those are done (phase 6.4).
+
+Pause when nobody holds the remote (2026-12-12; backend `./gradlew test` 814 pass, frontend 229 pass; decided with the user after two-window tests showed a
+Host who reloaded lagging behind a room that kept running): a running playback now stops where it had got to (a system PAUSE, version + 1, `PLAYBACK_UPDATED`
+sent) when the current connection of the Host is lost, when the Host leaves and nobody connected can take over, and at startup recovery; a Host who hands the
+room over by leaving, a member who is not the Host, a replaced connection and the late close of an old one change nothing (`RoomsHostGonePauseTests`, a socket
+test, a race test of a reloading Host, `StartupRecoveryTests`; removing the Host check turned a test red). Viewers see a banner "Host đang kết nối lại".
+`watch-party.md` §6.2 and `api.md` §3.3 are updated. Frontend sync findings from the same tests (real log lines, `[room-sync]` in the dev console): an
+autoplay-blocked page after a reload (`blocked: true`) is now played muted with a "Bật tiếng" button (not saved as the viewer's volume), a video stuck waiting
+for data for 4 s is moved to the room's position, the drift threshold is 1 s (0.4 s for 4 s after a command, joining or the click), nothing seeks while a
+click is awaited, and the overlay shows only while the room plays. Not checked by hand yet: the pause on Host disconnect with two real windows, the muted autoplay
+path (this browser never blocks), and the stuck-video rescue.
+
+Room screen polish and responsive check (2026-12-11 and 12; frontend `npm test` 229, lint clean, build passes): the header has a round chat tool (lit while the panel is open, with an unread
+count when it is hidden) and the side panel slides in and out; the player bar is as wide as the picture and, for a series, has `‹ Tập ›` with a list of episodes (the Host sends SELECT); creating a room and
+changing the movie use one search picker (a short list of "Vừa cập nhật" when empty, results while typing); the Host leave dialog says what really happens (alone: the room ends; others connected: they take over;
+only reserved: the room awaits a Host) and picks the next Host by avatar, name and "Chuyển"; chat bubbles put my messages on the right. Autoplay: a reloaded page that the browser will not play with sound is played
+muted with a "Bật tiếng" button (not saved as the volume), a video stuck waiting for data for 4 s is moved to the room's position, and the drift threshold is 1 s (0.4 s for 4 s after a command, joining or the click). The sync
+diagnostics are off by default (`localStorage.setItem('debug-room-sync', '1')` and reload to see `[room-sync]` lines). Layout was checked in frames of an iPhone, an iPhone SE, an iPhone on its side, an iPad in both
+orientations, 1366, 1920 and 2560 wide, and a 320 px phone; fixed: the player buttons overflowing a phone, the video taller than a phone held sideways, the 360 px minimum width (now 320). Not checked: real devices, touch,
+Safari, the on-screen keyboard, a TV remote, and a layout made for very large screens (the sizes are fixed in pixels). Still not checked by hand: two real people in one room for transfer, kick, a replaced session, losing the
+network, and a room that expires.
 
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
