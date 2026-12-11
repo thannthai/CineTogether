@@ -75,7 +75,8 @@ export function usePlayerState(onEnded: () => void) {
         muted: element.muted,
         rate: element.playbackRate,
       }))
-    const remember = () => savePrefs({ volume: element.volume, muted: element.muted, rate: element.playbackRate })
+    // A silence the room forced on the video (autoplay refused) is not the viewer's choice, so it is not remembered.
+    const remember = () => element.dataset.autoMuted !== '1' && savePrefs({ volume: element.volume, muted: element.muted, rate: element.playbackRate })
     const setPip = (pip: boolean) => setState((previous) => ({ ...previous, pip }))
     const enterPip = () => setPip(true)
     const leavePip = () => setPip(false)

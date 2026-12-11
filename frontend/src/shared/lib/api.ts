@@ -31,6 +31,8 @@ async function request<T>(method: string, path: string, { query = {}, body, sign
     const problem: unknown = await response.json().catch(() => null)
     throw new ApiError(response.status, problemFrom(problem).code)
   }
+  // 204 (kick, end): there is no body to read.
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 
@@ -42,3 +44,7 @@ export const apiGetAuth = <T>(path: string, query: Query = {}, signal?: AbortSig
 
 export const apiPatchAuth = <T>(path: string, body: unknown, signal?: AbortSignal) =>
   request<T>('PATCH', path, { body, signal, auth: true })
+
+// An empty body is allowed: the user in the token is always the one acting, so many calls need nothing else.
+export const apiPostAuth = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
+  request<T>('POST', path, { body, signal, auth: true })

@@ -2,11 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAsync } from '../../../shared/lib/useAsync'
 import { Icon } from '../../../shared/ui/Icon'
-import { useSoon } from '../../../shared/ui/soonContext'
-import { SoonTag } from '../../../shared/ui/SoonTag'
 import { getMovieCached } from '../api/catalogApi'
 import { differentTitle } from '../lib/movie/movieLabels'
-import { moviePath, watchPath } from '../lib/movie/moviePaths'
+import { moviePath, togetherPath, watchPath } from '../lib/movie/moviePaths'
 import type { MovieSummary } from '../api/types'
 import { MovieTags } from './MovieTags'
 
@@ -14,7 +12,6 @@ import { MovieTags } from './MovieTags'
 // movie's detail is loaded for it, and it also carries the landscape image used as the background.
 export function Hero({ featured }: { featured: MovieSummary[] }) {
   const [index, setIndex] = useState(0)
-  const openSoon = useSoon()
   const navigate = useNavigate()
   const movie = featured[index]
   const detail = useAsync(() => getMovieCached(movie.providerKey, movie.movieId), `hero:${movie.providerKey}/${movie.movieId}`)
@@ -69,9 +66,9 @@ export function Hero({ featured }: { featured: MovieSummary[] }) {
             <Link className="btn primary large" to={watchPath(movie)}>
               <Icon name="play" size={16} /> Xem ngay
             </Link>
-            <button className="btn glass large" onClick={openSoon}>
-              <Icon name="people" size={17} /> Xem cùng <SoonTag />
-            </button>
+            <Link className="btn glass large" to={togetherPath(movie)}>
+              <Icon name="people" size={17} /> Xem cùng
+            </Link>
             <Link className="circle-btn glass" to={moviePath(movie)} aria-label="Chi tiết phim" title="Chi tiết">
               <Icon name="info" size={18} />
             </Link>

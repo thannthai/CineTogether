@@ -205,3 +205,36 @@
     padding: 36px 12px 10px;
   }
 }
+
+/* A viewer in a Watch Party room: the Host plays, pauses and seeks. */
+.ctl:disabled,
+.progress input:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* A phone: seven buttons have to fit the width of the picture, so they and the gaps between them are smaller. */
+@media (max-width: 480px) {
+  .control-row {
+    gap: 6px;
+  }
+
+  .control-group {
+    gap: 5px;
+  }
+
+  .ctl {
+    min-width: 36px;
+    height: 36px;
+    padding-inline: 8px;
+  }
+
+  .ctl-play {
+    width: 42px;
+    height: 42px;
+  }
+
+  .ctl-text {
+    padding-inline: 10px;
+  }
+}

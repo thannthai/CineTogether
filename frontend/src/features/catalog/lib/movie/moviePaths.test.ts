@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moviePath, typeLabel, watchPath } from './moviePaths'
+import { moviePath, togetherPath, typeLabel, watchPath } from './moviePaths'
 
 describe('moviePath', () => {
   it('builds the detail URL from the provider identifiers', () => {
@@ -23,5 +23,11 @@ describe('typeLabel', () => {
   it('uses the Vietnamese names', () => {
     expect(typeLabel('MOVIE')).toBe('Phim lẻ')
     expect(typeLabel('SERIES')).toBe('Phim bộ')
+  })
+})
+
+describe('togetherPath', () => {
+  it('sends the movie to the room creation, encoded as one value', () => {
+    expect(togetherPath({ providerKey: 'kkphim', movieId: 'a/b' })).toBe('/together?newRoom=kkphim~a%2Fb')
   })
 })

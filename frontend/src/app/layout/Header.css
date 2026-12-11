@@ -604,3 +604,26 @@
   font-size: 12px;
   text-align: left;
 }
+
+/* The narrowest phones (320px): the logo and the four round buttons would be wider than the screen, so both are a little smaller. */
+@media (max-width: 360px) {
+  .header-inner {
+    width: calc(100% - 24px);
+    gap: 8px;
+  }
+
+  .site-header .logo {
+    font-size: 16px;
+  }
+
+  .site-header .logo-symbol {
+    width: 24px;
+    height: 24px;
+  }
+
+  .tool-btn,
+  .menu-toggle {
+    width: 32px;
+    height: 32px;
+  }
+}

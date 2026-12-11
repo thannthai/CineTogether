@@ -80,12 +80,6 @@
   color: var(--text-muted);
 }
 
-.room .dialog-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-}
-
 .room .dialog-actions.stack {
   flex-direction: column;
 }
@@ -115,6 +109,74 @@
   background: var(--surface-soft);
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+
+/* A wide screen: the player and the side panel are two columns of the same height, and the bar of what is on runs under both. */
+@media (min-width: 901px) {
+  /* Spare height is shared above and below, so the block sits a little lower instead of hugging the header. */
+  .party-room-body {
+    grid-template-rows: auto auto;
+    align-content: safe center;
+    overflow-y: auto;
+    padding-top: 6px;
+  }
+
+  .room-stage {
+    display: contents;
+  }
+
+  /* With the panel hidden the column is wider than a 16:9 picture of this height: the picture stays in the middle. */
+  .room-screen {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: center;
+    width: 100%;
+    max-width: calc((100dvh - 190px) * 16 / 9);
+  }
+
+  /* Height 0 with a minimum of the whole row: the panel is as tall as the player and never makes the row taller. */
+  .room-side {
+    grid-column: 2;
+    grid-row: 1;
+    height: 0;
+    min-height: 100%;
+    overflow: hidden;
+  }
+
+  .now-bar {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  /* Showing and hiding the panel slides it: the column narrows to nothing while the panel fades and moves aside. */
+  .party-room-body {
+    column-gap: 16px;
+    transition: grid-template-columns 0.3s ease, column-gap 0.3s ease;
+  }
+
+  .room-side {
+    transition: opacity 0.25s ease, transform 0.3s ease, visibility 0s;
+  }
+
+  .party-room-body.side-hidden {
+    grid-template-columns: minmax(0, 1fr) 0;
+    column-gap: 0;
+  }
+
+  .party-room-body.side-hidden .room-side {
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(24px);
+    transition: opacity 0.2s ease, transform 0.3s ease, visibility 0s 0.3s;
+  }
+
+  /* The bar under the picture is as wide as the picture, not the whole window. */
+  .party-room-body.side-hidden .now-bar {
+    justify-self: center;
+    width: 100%;
+    max-width: calc((100dvh - 190px) * 16 / 9);
+  }
 }
 
 @media (max-width: 1100px) {

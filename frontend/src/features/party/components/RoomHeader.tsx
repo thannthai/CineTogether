@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Icon } from '../../../shared/ui/Icon'
-import { ROOM } from '../lib/mockRoom'
+import type { Visibility } from '../api/types'
 
-type Props = { online: number; onLeave: () => void }
+type Props = {
+  title: string
+  visibility: Visibility
+  inviteCode: string
+  online: number
+  onLeave: () => void
+  // The chat tool: which tab of the side panel is showing (null while it is hidden), and the messages not read yet.
+  panel: 'chat' | 'people' | null
+  unread: number
+  onTool: (tab: 'chat') => void
+}
 
-export function RoomHeader({ online, onLeave }: Props) {
+export function RoomHeader({ title, visibility, inviteCode, online, onLeave, panel, unread, onTool }: Props) {
   const [inviteOpen, setInviteOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const link = `${window.location.origin}/join/${ROOM.inviteCode}`
-  const isPrivate = ROOM.visibility === 'PRIVATE'
+  const link = `${window.location.origin}/join/${inviteCode}`
+  const isPrivate = visibility === 'PRIVATE'
 
   useEffect(() => {
     if (!inviteOpen) return
@@ -24,26 +34,34 @@ export function RoomHeader({ online, onLeave }: Props) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link)
+      setCopyFailed(false)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      // The sample still shows the success state when the browser refuses clipboard access.
+      // The browser refused clipboard access: the link is in the box above, to copy by hand.
+      setCopyFailed(true)
     }
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 2000)
   }
 
   return (
     <header className="room-header">
-      <Link to="/together" className="room-brand" aria-label="Về trang Xem chung">
-        CineTogether
-      </Link>
       <div className="room-title">
-        <h1>{ROOM.name}</h1>
+        <h1>{title}</h1>
         <p>
-          <span className={`room-visibility ${isPrivate ? 'private' : ''}`}>{isPrivate ? 'Riêng tư' : 'Công khai'}</span>
+          <span className="room-visibility">
+            <Icon name={isPrivate ? 'lock' : 'globe'} size={13} /> {isPrivate ? 'Riêng tư' : 'Công khai'}
+          </span>
           <span className="party-room-count">
             <Icon name="people" size={13} /> {online} người đang xem
           </span>
         </p>
+      </div>
+      <div className="room-tools">
+        <button className={`room-tool ${panel === 'chat' ? 'on' : ''}`} aria-pressed={panel === 'chat'} onClick={() => onTool('chat')}>
+          <Icon name="chat" size={19} />
+          <span className="visually-hidden">Trò chuyện</span>
+          {panel !== 'chat' && unread > 0 && <span className="room-tool-badge">{unread > 99 ? '99+' : unread}</span>}
+        </button>
       </div>
       <div className="room-header-actions" ref={box}>
         <button className="btn secondary" onClick={() => setInviteOpen((open) => !open)} aria-expanded={inviteOpen}>
@@ -51,10 +69,8 @@ export function RoomHeader({ online, onLeave }: Props) {
         </button>
         {inviteOpen && (
           <div className="invite-pop" role="dialog" aria-label="Mời bạn vào phòng">
-            <strong>{ROOM.name}</strong>
-            <span className="room-visibility">{isPrivate ? 'Riêng tư: chỉ ai có link mới vào được' : 'Công khai'}</span>
             <input readOnly value={link} aria-label="Link mời" onFocus={(event) => event.currentTarget.select()} />
-            <button className="btn primary full" onClick={copy}>
+            <button className="btn primary full" onClick={() => void copy()}>
               {copied ? (
                 <>
                   <Icon name="check" size={16} /> Đã sao chép!
@@ -65,6 +81,7 @@ export function RoomHeader({ online, onLeave }: Props) {
                 </>
               )}
             </button>
+            {copyFailed && <span className="invite-note">Không sao chép được tự động. Hãy chọn link ở trên và sao chép bằng tay.</span>}
           </div>
         )}
         <button className="btn leave" onClick={onLeave}>

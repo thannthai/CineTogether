@@ -61,3 +61,100 @@
     display: none;
   }
 }
+
+.now-poster {
+  overflow: hidden;
+  background: var(--tone, var(--surface-soft));
+}
+
+.now-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* One small pill for the episode: previous, the current one (opens the list), next. */
+.episode-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+
+.episode-picker .icon-btn {
+  width: 30px;
+  height: 30px;
+}
+
+.episode-picker .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.episode-picker .flip {
+  display: grid;
+  transform: rotate(180deg);
+}
+
+.episode-current {
+  min-width: 60px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.episode-current:hover {
+  background: var(--primary-soft);
+}
+
+.now-bar .btn {
+  min-height: 36px;
+  padding: 6px 16px;
+  font-size: 13px;
+}
+
+.episode-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: min(360px, 80vw);
+  max-height: 220px;
+  padding: 12px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-lg);
+}
+
+.episode-pop button {
+  min-width: 40px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.episode-pop button.active {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}

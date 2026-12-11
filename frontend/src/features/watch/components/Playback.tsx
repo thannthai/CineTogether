@@ -3,6 +3,7 @@ import { useAsync } from '../../../shared/lib/useAsync'
 import { Icon } from '../../../shared/ui/Icon'
 import { getPlayback } from '../api/watchApi'
 import { Player } from './Player'
+import type { RoomControl } from '../lib/roomControl'
 import type { EpisodeNav } from './PlayerControls'
 import { playbackMessage } from '../lib/watchErrors'
 
@@ -12,6 +13,8 @@ type Props = {
   episodeId: string
   poster?: string | null
   episodeNav: EpisodeNav | null
+  // Set inside a Watch Party room.
+  room?: RoomControl
 }
 
 function Message({ title, text, action }: { title: string; text: string; action?: { label: string; run: () => void } }) {
@@ -30,7 +33,7 @@ function Message({ title, text, action }: { title: string; text: string; action?
 }
 
 // Resolves the stream of one episode (a signed-in call) and plays it.
-export function Playback({ providerKey, movieId, episodeId, poster, episodeNav }: Props) {
+export function Playback({ providerKey, movieId, episodeId, poster, episodeNav, room }: Props) {
   const source = useAsync(
     (signal) => getPlayback(providerKey, movieId, episodeId, signal),
     `playback:${providerKey}/${movieId}/${episodeId}`,
@@ -66,6 +69,7 @@ export function Playback({ providerKey, movieId, episodeId, poster, episodeNav }
       url={streamUrl}
       poster={poster}
       episodeNav={episodeNav}
+      room={room}
       onFailure={() => setFailure({ url: streamUrl, attempt })}
     />
   )

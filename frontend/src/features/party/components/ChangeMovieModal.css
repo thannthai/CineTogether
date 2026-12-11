@@ -1,5 +1,5 @@
 .modal.wide {
-  width: min(760px, calc(100% - 24px));
+  width: min(540px, calc(100% - 24px));
   text-align: left;
 }
 
@@ -28,7 +28,7 @@
   min-width: 0;
   padding: 12px 0;
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text);
   background: none;
   border: 0;
@@ -38,74 +38,6 @@
 .change-search:focus-within {
   border-color: var(--focus);
   box-shadow: var(--ring);
-}
-
-.change-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 14px;
-  padding: 2px;
-  list-style: none;
-}
-
-.movie-pick {
-  display: grid;
-  gap: 3px;
-  width: 100%;
-  padding: 8px;
-  text-align: left;
-  font-size: 11px;
-  color: var(--text-muted);
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 18px;
-}
-
-.movie-pick:hover {
-  border-color: var(--border-strong);
-}
-
-.movie-pick.selected {
-  background: var(--primary-soft);
-  border-color: var(--primary-strong);
-}
-
-.movie-pick strong {
-  font-size: 13px;
-  color: var(--text);
-}
-
-.movie-pick em {
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 800;
-  color: var(--primary-strong);
-}
-
-.movie-pick-art {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 2 / 3;
-  margin-bottom: 4px;
-  font-size: 40px;
-  font-weight: 900;
-  color: var(--sticker-text);
-  background: var(--tone);
-  border-radius: 12px;
-}
-
-.movie-pick-check {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  color: #fff;
-  background: var(--primary-strong);
-  border-radius: 50%;
 }
 
 .change-empty {
@@ -143,4 +75,216 @@
   color: var(--on-primary);
   background: var(--primary);
   border-color: var(--primary);
+}
+
+.visibility-seg {
+  display: inline-flex;
+  gap: 4px;
+  margin: 16px 0 14px;
+  padding: 4px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+
+.visibility-seg button {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 8px 18px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.visibility-seg button.selected {
+  color: var(--on-primary);
+  background: var(--primary);
+}
+
+.host-pick {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  margin: 0 0 14px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  text-align: left;
+}
+
+.host-pick li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 14px;
+}
+
+.host-pick li:hover {
+  background: var(--surface-soft);
+}
+
+.host-pick-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  color: var(--text-muted);
+}
+
+/* The search view of the picker: a box, a short list under it, and the chosen movie as a small card. */
+.picker-search,
+.picker-chosen {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+
+.picker-list {
+  display: grid;
+  gap: 4px;
+  max-height: 300px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.picker-list button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.picker-list button:hover,
+.picker-list button:focus-visible {
+  background: var(--surface-soft);
+}
+
+.picker-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 64px;
+  overflow: hidden;
+  font-weight: 900;
+  background: var(--surface-soft);
+  border-radius: 8px;
+}
+
+.picker-thumb img,
+.picker-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picker-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.picker-text strong {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-text span,
+.picker-card span {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.picker-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+}
+
+.picker-card img {
+  flex: none;
+  width: 44px;
+  height: 64px;
+  border-radius: 8px;
+}
+
+.picker-card div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.picker-card strong {
+  font-size: 15px;
+}
+
+/* The search pill shows the focus ring itself, so the input inside must not draw a second one. */
+.change-search input:focus,
+.change-search input:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+/* A <p> inside a dialog gets a large bottom margin; this label sits right above its field. */
+.dialog .field-label {
+  margin: 0 0 8px;
+}
+
+/* Room below the title, a shorter list, and a small label over the suggestions. */
+.modal h2 + .picker-search {
+  margin-top: 16px;
+}
+
+.picker-list {
+  max-height: 320px;
+}
+
+.dialog .picker-hint {
+  margin: 2px 0 -4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.host-pick .btn {
+  min-height: 32px;
+  padding: 4px 16px;
+  font-size: 13px;
 }

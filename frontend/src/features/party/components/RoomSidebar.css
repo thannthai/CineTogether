@@ -169,16 +169,36 @@
   overflow-wrap: anywhere;
 }
 
-.chat-msg.mine .chat-meta strong {
-  color: var(--primary-strong);
+/* Others' messages sit on the left, mine on the right, each in its own bubble. */
+.chat-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 88%;
+  align-self: flex-start;
+}
+
+.chat-msg p {
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 12px;
+  background: var(--surface-soft);
+  border-radius: 4px 16px 16px 16px;
+  white-space: pre-wrap;
+}
+
+.chat-msg.mine {
+  align-items: flex-end;
+  align-self: flex-end;
+}
+
+.chat-msg.mine .chat-meta {
+  justify-content: flex-end;
 }
 
 .chat-msg.mine p {
-  width: fit-content;
-  max-width: 100%;
-  padding: 6px 12px;
   background: var(--primary-soft);
-  border-radius: 14px;
+  border-radius: 16px 4px 16px 16px;
 }
 
 .chat-form {
@@ -345,4 +365,26 @@
   .room-side {
     transition: none;
   }
+}
+
+.chat-error {
+  margin: 0 12px 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--warning-text);
+  background: var(--warning-bg);
+  border-radius: 10px;
+}
+
+.chip-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* The chat bar draws the focus ring itself; the input inside must not draw a second one. */
+.chat-form input:focus,
+.chat-form input:focus-visible {
+  outline: 0;
+  box-shadow: none;
 }

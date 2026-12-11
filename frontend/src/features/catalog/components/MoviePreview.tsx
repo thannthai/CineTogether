@@ -2,11 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAsync } from '../../../shared/lib/useAsync'
 import { Icon } from '../../../shared/ui/Icon'
-import { useSoon } from '../../../shared/ui/soonContext'
-import { SoonTag } from '../../../shared/ui/SoonTag'
 import { getMovieCached } from '../api/catalogApi'
 import { differentTitle, youtubeId } from '../lib/movie/movieLabels'
-import { moviePath, watchPath } from '../lib/movie/moviePaths'
+import { moviePath, togetherPath, watchPath } from '../lib/movie/moviePaths'
 import { PREVIEW_WIDTH, previewPosition } from '../lib/movie/previewPosition'
 import type { MovieSummary } from '../api/types'
 import { MovieTags } from './MovieTags'
@@ -41,7 +39,6 @@ function trailerSrc(id: string) {
 }
 
 export function MoviePreview({ movie, anchor, onEnter, onLeave, onNavigate }: Props) {
-  const openSoon = useSoon()
   const [trailerReady, setTrailerReady] = useState(false)
   const detail = useAsync(
     () => getMovieCached(movie.providerKey, movie.movieId),
@@ -101,15 +98,9 @@ export function MoviePreview({ movie, anchor, onEnter, onLeave, onNavigate }: Pr
           <Link className="btn primary" to={watchPath(movie)} onClick={onNavigate}>
             <Icon name="play" size={14} /> Xem ngay
           </Link>
-          <button
-            className="btn secondary"
-            onClick={() => {
-              onNavigate()
-              openSoon()
-            }}
-          >
-            <Icon name="people" size={15} /> Xem cùng <SoonTag />
-          </button>
+          <Link className="btn secondary" to={togetherPath(movie)} onClick={onNavigate}>
+            <Icon name="people" size={15} /> Xem cùng
+          </Link>
           <Link className="circle-btn" to={moviePath(movie)} aria-label="Chi tiết phim" title="Chi tiết" onClick={onNavigate}>
             <Icon name="info" size={16} />
           </Link>

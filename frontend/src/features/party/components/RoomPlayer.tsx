@@ -1,95 +1,63 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
-import { formatClock, type RoomRole, type RoomState } from '../lib/roomView'
-import { ROOM, type SampleMovie } from '../lib/mockRoom'
+import { Playback, type PlayerApi, type RoomCommand, type RoomControl } from '../../watch'
+import type { Playback as PlaybackState } from '../api/types'
+import { useRoomSync } from '../hooks/useRoomSync'
 
 type Props = {
-  movie: SampleMovie
-  episode: number | null
-  role: RoomRole
-  state: RoomState
+  playback: PlaybackState | null
+  clockOffsetMs: number
+  canControl: boolean
+  posterUrl: string | null
+  onCommand: (command: RoomCommand) => void
+  onPickMovie: () => void
 }
 
-// A picture of the player, not the real one: there is no stream. Only the Host can play, pause or seek, as in the
-// protocol (PLAYBACK_COMMAND is Host-only); everyone can change their own volume and go full screen.
-export function RoomPlayer({ movie, episode, role, state }: Props) {
-  const box = useRef<HTMLDivElement>(null)
-  const [playing, setPlaying] = useState(true)
-  const [seconds, setSeconds] = useState(1260)
-  const [muted, setMuted] = useState(false)
-  const isHost = role === 'host'
-  const loading = state === 'loading'
-
-  useEffect(() => {
-    if (!playing || loading) return
-    const timer = window.setInterval(() => setSeconds((s) => Math.min(ROOM.durationSeconds, s + 1)), 1000)
-    return () => window.clearInterval(timer)
-  }, [playing, loading])
-
-  const fullscreen = () => {
-    try {
-      if (document.fullscreenElement) void document.exitFullscreen()
-      else void box.current?.requestFullscreen()
-    } catch {
-      // Full screen can be refused; nothing to show for a sample.
-    }
-  }
+// The room's player: the one of Watch Alone, driven by the room. What plays and where it is comes from the shared state; only the Host's
+// controls work, and they tell the room.
+export function RoomPlayer({ playback, clockOffsetMs, canControl, posterUrl, onCommand, onPickMovie }: Props) {
+  const apiRef = useRef<PlayerApi | null>(null)
+  const onApi = useCallback((api: PlayerApi | null) => {
+    apiRef.current = api
+  }, [])
+  const control = useMemo<RoomControl>(() => ({ canControl, onCommand, onApi }), [canControl, onCommand, onApi])
+  const { blocked, resume, autoMuted, unmute } = useRoomSync(playback, clockOffsetMs, apiRef)
+  const selection = playback?.selection ?? null
 
   return (
-    <div ref={box} className={`room-screen party-tone-${movie.tone}`}>
-      <div className="screen-art" aria-hidden="true">
-        <strong>{movie.title}</strong>
-        {episode && <span>Tập {episode}</span>}
-      </div>
-
-      {loading ? (
+    <div className="room-screen">
+      {selection ? (
+        <Playback
+          providerKey={selection.providerKey}
+          movieId={selection.movieId}
+          episodeId={selection.episodeId ?? ''}
+          poster={posterUrl}
+          episodeNav={null}
+          room={control}
+        />
+      ) : (
         <div className="screen-overlay">
-          <span className="party-spinner" aria-hidden="true" />
-          <p>Đang tải phim…</p>
-        </div>
-      ) : state === 'syncing' ? (
-        <span className="sync-pill syncing" role="status">
-          <span className="sync-dot" aria-hidden="true" /> Đang đồng bộ với phòng…
-        </span>
-      ) : null}
-
-      <div className="screen-controls">
-        <div className="screen-seek" aria-label="Tiến trình phim">
-          <span style={{ width: `${(seconds / ROOM.durationSeconds) * 100}%` }} />
-        </div>
-        <div className="screen-row">
-          {isHost ? (
-            <>
-              <button className="icon-btn on-dark" aria-label={playing ? 'Tạm dừng' : 'Phát'} onClick={() => setPlaying((p) => !p)}>
-                <Icon name={playing ? 'pause' : 'play'} size={20} />
-              </button>
-              <button className="icon-btn on-dark" aria-label="Lùi 10 giây" onClick={() => setSeconds((s) => Math.max(0, s - 10))}>
-                <Icon name="rewind" size={20} />
-              </button>
-              <button
-                className="icon-btn on-dark"
-                aria-label="Tiến 10 giây"
-                onClick={() => setSeconds((s) => Math.min(ROOM.durationSeconds, s + 10))}
-              >
-                <Icon name="forward" size={20} />
-              </button>
-            </>
-          ) : (
-            <span className="screen-lock" title="Chỉ Host điều khiển phát phim">
-              Host đang điều khiển
-            </span>
+          <p>{canControl ? 'Phòng chưa có phim. Hãy chọn một bộ phim để cùng xem.' : 'Host chưa chọn phim. Đợi một chút nhé.'}</p>
+          {canControl && (
+            <button className="btn primary" onClick={onPickMovie}>
+              Chọn phim
+            </button>
           )}
-          <button className="icon-btn on-dark" aria-label={muted ? 'Bật tiếng phim' : 'Tắt tiếng phim'} onClick={() => setMuted((m) => !m)}>
-            <Icon name={muted ? 'mute' : 'volume'} size={20} />
-          </button>
-          <span className="screen-time">
-            {formatClock(seconds)} / {formatClock(ROOM.durationSeconds)}
-          </span>
-          <button className="icon-btn on-dark push" aria-label="Toàn màn hình" onClick={fullscreen}>
-            <Icon name="expand" size={20} />
-          </button>
         </div>
-      </div>
+      )}
+      {selection && autoMuted && (
+        <button className="screen-unmute" onClick={unmute}>
+          <Icon name="mute" size={16} /> Bật tiếng
+        </button>
+      )}
+      {selection && blocked && playback?.status === 'PLAYING' && (
+        <button className="screen-overlay screen-resume" onClick={resume}>
+          <span className="screen-resume-icon" aria-hidden="true">
+            ▶
+          </span>
+          <span>Bấm để vào buổi xem cùng mọi người</span>
+        </button>
+      )}
     </div>
   )
 }

@@ -10,7 +10,6 @@ import {
 import { AccountMenu, useAuth, useAuthDialog } from '../../features/auth'
 import { useTheme } from '../../shared/lib/theme'
 import { Icon } from '../../shared/ui/Icon'
-import { SoonTag } from '../../shared/ui/SoonTag'
 import { activeNav } from './activeNav'
 import { Logo } from './Logo'
 import { NAV_LINKS as LINKS } from './navLinks'
@@ -154,7 +153,7 @@ export function Header() {
             aria-current={active === 'together' ? 'page' : undefined}
             onClick={closeAll}
           >
-            Xem chung <SoonTag />
+            Xem chung
           </Link>
         </nav>
 
@@ -252,7 +251,7 @@ export function Header() {
           ))}
           <Link to="/together" className={active === 'together' ? 'active' : ''} onClick={closeAll}>
             <span>
-              Xem chung <SoonTag />
+              Xem chung
             </span>
           </Link>
         </div>

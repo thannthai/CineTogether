@@ -1,23 +1,37 @@
 import { useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import { Modal } from '../../../shared/ui/Modal'
-import { SAMPLE_MOVIES, type SampleMovie } from '../lib/mockRoom'
+import type { PickedMovie } from '../lib/movieChoice'
+import type { Selection } from '../api/types'
+import { MoviePicker } from './MoviePicker'
 
 type Props = {
-  currentId: string
+  // What plays now: choosing exactly this again changes nothing.
+  current: Selection | null
   onClose: () => void
-  onConfirm: (movie: SampleMovie, episode: number | null) => void
+  // Resolves when the room has accepted the change; rejects with the reason to show.
+  onConfirm: (picked: PickedMovie) => Promise<void>
 }
 
 // Host only. Two steps: pick a movie (and an episode for a series), then confirm that it changes for everyone.
-export function ChangeMovieModal({ currentId, onClose, onConfirm }: Props) {
-  const [query, setQuery] = useState('')
-  const [picked, setPicked] = useState<SampleMovie | null>(null)
-  const [episode, setEpisode] = useState(1)
+export function ChangeMovieModal({ current, onClose, onConfirm }: Props) {
+  const [picked, setPicked] = useState<PickedMovie | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const same = picked !== null && current !== null && picked.selection.movieId === current.movieId && picked.selection.providerKey === current.providerKey && (picked.selection.episodeId ?? null) === (current.episodeId ?? null)
+  const [error, setError] = useState<string | null>(null)
 
-  const needle = query.trim().toLowerCase()
-  const movies = SAMPLE_MOVIES.filter((movie) => !needle || movie.title.toLowerCase().includes(needle))
+  const confirm = async () => {
+    if (!picked) return
+    setBusy(true)
+    setError(null)
+    try {
+      await onConfirm(picked)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.')
+      setBusy(false)
+    }
+  }
 
   if (confirming && picked) {
     return (
@@ -25,14 +39,19 @@ export function ChangeMovieModal({ currentId, onClose, onConfirm }: Props) {
         <h2 id="confirm-title">Đổi phim cho cả phòng?</h2>
         <p>
           Cả phòng sẽ chuyển sang <strong>{picked.title}</strong>
-          {picked.type === 'SERIES' ? `, tập ${episode}` : ''} và phim bắt đầu lại từ đầu, tạm dừng.
+          {picked.episodeLabel ? `, ${picked.episodeLabel}` : ''} và phim bắt đầu lại từ đầu, tạm dừng.
         </p>
+        {error && (
+          <p className="dialog-error" role="alert">
+            <Icon name="alert" size={16} /> {error}
+          </p>
+        )}
         <div className="dialog-actions">
-          <button className="btn secondary" onClick={() => setConfirming(false)}>
+          <button className="btn secondary" disabled={busy} onClick={() => setConfirming(false)}>
             Huỷ
           </button>
-          <button className="btn primary" onClick={() => onConfirm(picked, picked.type === 'SERIES' ? episode : null)}>
-            Đổi phim
+          <button className="btn primary" disabled={busy} onClick={() => void confirm()}>
+            {busy ? 'Đang đổi…' : 'Đổi phim'}
           </button>
         </div>
       </Modal>
@@ -41,68 +60,15 @@ export function ChangeMovieModal({ currentId, onClose, onConfirm }: Props) {
 
   return (
     <Modal onClose={onClose} labelledBy="change-title" className="wide">
-      <div className="change">
-        <h2 id="change-title">Đổi phim</h2>
-        <label className="change-search">
-          <Icon name="search" size={18} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm phim…" aria-label="Tìm phim" />
-        </label>
-
-        {movies.length === 0 ? (
-          <p className="change-empty">Không tìm thấy phim nào.</p>
-        ) : (
-          <ul className="change-grid">
-            {movies.map((movie) => (
-              <li key={movie.id}>
-                <button
-                  className={`movie-pick ${picked?.id === movie.id ? 'selected' : ''}`}
-                  aria-pressed={picked?.id === movie.id}
-                  onClick={() => {
-                    setPicked(movie)
-                    setEpisode(1)
-                  }}
-                >
-                  <span className={`movie-pick-art party-tone-${movie.tone}`} aria-hidden="true">
-                    {movie.title.charAt(0)}
-                    {picked?.id === movie.id && (
-                      <span className="movie-pick-check">
-                        <Icon name="check" size={16} />
-                      </span>
-                    )}
-                  </span>
-                  <strong>{movie.title}</strong>
-                  <span>
-                    {movie.year} · {movie.type === 'MOVIE' ? 'Phim lẻ' : 'Phim bộ'}
-                  </span>
-                  <span>{movie.genre}</span>
-                  {movie.id === currentId && <em>Đang xem</em>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {picked?.type === 'SERIES' && picked.episodes && (
-          <div className="change-episodes">
-            <span>Chọn tập</span>
-            <div>
-              {Array.from({ length: picked.episodes }, (_, i) => i + 1).map((n) => (
-                <button key={n} className={n === episode ? 'active' : ''} aria-pressed={n === episode} onClick={() => setEpisode(n)}>
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="dialog-actions">
-          <button className="btn secondary" onClick={onClose}>
-            Huỷ
-          </button>
-          <button className="btn primary" disabled={!picked || (picked.id === currentId && picked.type === 'MOVIE')} onClick={() => setConfirming(true)}>
-            Xác nhận đổi phim
-          </button>
-        </div>
+      <h2 id="change-title">{current ? 'Đổi phim' : 'Chọn phim'}</h2>
+      <MoviePicker onChange={setPicked} />
+      <div className="dialog-actions">
+        <button className="btn secondary" onClick={onClose}>
+          Huỷ
+        </button>
+        <button className="btn primary" disabled={!picked || same} onClick={() => setConfirming(true)}>
+          Xác nhận
+        </button>
       </div>
     </Modal>
   )

@@ -18,6 +18,8 @@ type Props = {
   onTogglePip: () => void
   onToggleFullscreen: () => void
   episodeNav: EpisodeNav | null
+  // A viewer in a Watch Party room: only the Host plays, pauses and seeks.
+  locked?: boolean
   onMenuChange: (open: boolean) => void
 }
 
@@ -35,6 +37,7 @@ export function PlayerControls({
   onTogglePip,
   onToggleFullscreen,
   episodeNav,
+  locked = false,
   onMenuChange,
 }: Props) {
   const [speedOpen, setSpeedOpen] = useState(false)
@@ -73,6 +76,7 @@ export function PlayerControls({
           max={Number.isFinite(state.duration) ? state.duration : 0}
           step={0.1}
           value={Math.min(state.time, Number.isFinite(state.duration) ? state.duration : 0)}
+          disabled={locked}
           aria-label="Thanh tiến trình"
           aria-valuetext={`${formatTime(state.time)} trên ${formatTime(state.duration)}`}
           onChange={(event) => onSeekTo(Number(event.target.value))}
@@ -85,14 +89,14 @@ export function PlayerControls({
 
       <div className="control-row">
         <div className="control-group">
-          <button className="ctl ctl-play" aria-label={state.playing ? 'Tạm dừng' : 'Phát'} onClick={onTogglePlay}>
+          <button className="ctl ctl-play" aria-label={state.playing ? 'Tạm dừng' : 'Phát'} disabled={locked} title={locked ? 'Chỉ Host điều khiển phát phim' : undefined} onClick={onTogglePlay}>
             <Icon name={state.playing ? 'pause' : 'play'} size={22} />
           </button>
-          <button className="ctl" aria-label={`Lùi ${SEEK_STEP} giây`} onClick={() => onSeekBy(-SEEK_STEP)}>
+          <button className="ctl" aria-label={`Lùi ${SEEK_STEP} giây`} disabled={locked} onClick={() => onSeekBy(-SEEK_STEP)}>
             <Icon name="rewind" size={22} />
             <span className="skip-label">{SEEK_STEP}</span>
           </button>
-          <button className="ctl" aria-label={`Tua tới ${SEEK_STEP} giây`} onClick={() => onSeekBy(SEEK_STEP)}>
+          <button className="ctl" aria-label={`Tua tới ${SEEK_STEP} giây`} disabled={locked} onClick={() => onSeekBy(SEEK_STEP)}>
             <Icon name="forward" size={22} />
             <span className="skip-label">{SEEK_STEP}</span>
           </button>

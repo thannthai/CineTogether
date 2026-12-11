@@ -3,15 +3,13 @@ import { Link, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../../shared/lib/apiError'
 import { useAsync } from '../../../shared/lib/useAsync'
 import { Icon } from '../../../shared/ui/Icon'
-import { useSoon } from '../../../shared/ui/soonContext'
-import { SoonTag } from '../../../shared/ui/SoonTag'
 import { browseMovies, getMovieCached } from '../api/catalogApi'
 import { browseHref } from '../lib/browse/browseFilters'
 import { MovieRow } from '../components/MovieRow'
 import { MovieTags } from '../components/MovieTags'
 import { genreSlug } from '../lib/browse/filters'
 import { differentTitle } from '../lib/movie/movieLabels'
-import { watchPath } from '../lib/movie/moviePaths'
+import { togetherPath, watchPath } from '../lib/movie/moviePaths'
 import type { MovieDetail, MovieSummary } from '../api/types'
 import '../catalog.css'
 
@@ -46,7 +44,6 @@ function DetailSkeleton() {
 
 export function DetailPage() {
   const { providerKey = '', movieId = '' } = useParams()
-  const openSoon = useSoon()
   const detail = useAsync(() => getMovieCached(providerKey, movieId), `detail:${providerKey}/${movieId}`)
   const title = detail.status === 'ready' ? detail.data.title : null
 
@@ -144,9 +141,9 @@ export function DetailPage() {
                   Chưa có tập phim
                 </button>
               )}
-              <button className="btn glass large" onClick={openSoon}>
-                <Icon name="people" size={17} /> Xem cùng <SoonTag />
-              </button>
+              <Link className="btn glass large" to={togetherPath({ providerKey, movieId })}>
+                <Icon name="people" size={17} /> Xem cùng
+              </Link>
             </div>
           </div>
         </div>

@@ -4,14 +4,9 @@
   gap: 14px;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 20px;
+  padding: 16px 20px 10px;
 }
 
-.room-brand {
-  font-size: 17px;
-  font-weight: 900;
-  color: var(--primary-strong);
-}
 
 .room-title {
   display: flex;
@@ -19,8 +14,6 @@
   gap: 12px;
   align-items: center;
   min-width: 0;
-  padding-left: 14px;
-  border-left: 1.5px solid var(--border-strong);
 }
 
 .room-title h1 {
@@ -45,20 +38,15 @@
   padding: 8px 16px;
 }
 
-.room-visibility {
-  padding: 2px 9px;
-  font-size: 10px;
-  font-weight: 800;
-  background: var(--area-mint);
-  color: var(--area-text);
-  border-radius: 999px;
-}
-
-.room-visibility.private {
-  background: var(--area-lavender);
-}
-
+/* The count of people next to the room's name. */
 .party-room-count {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* Quiet text with an icon: who may come in is information, not a badge. */
+.room-visibility {
   display: inline-flex;
   gap: 4px;
   align-items: center;
@@ -112,20 +100,104 @@
     padding: 8px 12px;
   }
 
-  .room-brand {
-    display: none;
-  }
-
-  .room-title {
-    padding-left: 0;
-    border-left: 0;
-  }
-
   .room-title p .party-room-count {
     display: none;
   }
 
   .hide-sm {
     display: none;
+  }
+}
+
+.invite-note {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* Like the tools of a video call: round icon buttons, the one whose panel is open is lit. */
+.room-tools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.room-tools .room-tool {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  flex-direction: row;
+  white-space: nowrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 11px;
+  font: inherit;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.room-tools .room-tool:hover {
+  color: var(--text);
+  background: var(--surface-soft);
+}
+
+.room-tools .room-tool.on {
+  color: var(--text);
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.room-tool-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: 999px;
+}
+
+.room-tools .room-tool svg {
+  flex: none;
+}
+
+/* Text for screen readers only: the button is an icon, and a name given as a label would pop up as a tooltip. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 320px: the name of the room gives way (it is cut with "…"), and the buttons are a little tighter. */
+@media (max-width: 360px) {
+  .room-header {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+
+  .room-header .btn {
+    padding: 8px 12px;
+  }
+
+  .room-header-actions,
+  .room-tools {
+    gap: 4px;
   }
 }

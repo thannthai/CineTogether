@@ -23,6 +23,15 @@ const MESSAGES: Record<string, string> = {
   MOVIE_NOT_FOUND: 'Không tìm thấy phim này.',
   VALIDATION_ERROR: 'Yêu cầu không hợp lệ.',
   UNAUTHENTICATED: 'Bạn cần đăng nhập để tiếp tục.',
+  ROOM_FULL: 'Phòng đã đầy. Hãy thử lại sau ít phút.',
+  INVALID_INVITE: 'Link mời không đúng hoặc đã hết hiệu lực.',
+  ROOM_ENDED: 'Phòng này đã kết thúc.',
+  ROOM_NOT_FOUND: 'Không tìm thấy phòng này.',
+  MEMBERSHIP_REQUIRED: 'Bạn không còn trong phòng này.',
+  HOST_ONLY: 'Chỉ Host mới làm được việc này.',
+  INVALID_TARGET: 'Không thực hiện được với người này nữa.',
+  INVALID_SELECTION: 'Không tìm thấy phim hoặc tập đã chọn.',
+  RATE_LIMITED: 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
 }
 
 // User-facing Vietnamese text; the raw error is never shown.

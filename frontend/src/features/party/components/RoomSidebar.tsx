@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
-import type { ChatMessage, RoomMember } from '../lib/mockRoom'
-import type { RoomRole } from '../lib/roomView'
+import { commandErrorMessage } from '../lib/roomErrors'
+import type { ChatLine, RoomMember } from '../lib/roomModel'
 import { Avatar, MemberTile } from './MemberTile'
 
 export type SideTab = 'chat' | 'people'
+
+const MAX_LENGTH = 1000
 
 type Props = {
   tab: SideTab
   onTab: (tab: SideTab) => void
   members: RoomMember[]
-  messages: ChatMessage[]
-  role: RoomRole
+  messages: ChatLine[]
+  isHost: boolean
   capacity: number
-  onSend: (text: string) => void
-  onKick: (id: string) => void
-  onTransfer: (id: string) => void
+  // Sending is possible only while connected.
+  canSend: boolean
+  onSend: (text: string) => Promise<void>
+  onKick: (membershipId: string) => void
+  onTransfer: (membershipId: string) => void
   // On small screens the panel is a bottom sheet.
   sheetOpen: boolean
   onCloseSheet: () => void
@@ -24,20 +28,31 @@ type Props = {
 // Like the side panel of Google Meet: tabs for the chat and the people, the chat with the sender and time above the
 // text and a rounded input at the bottom.
 export function RoomSidebar(props: Props) {
-  const { tab, onTab, members, messages, role, capacity, onSend, onKick, onTransfer, sheetOpen, onCloseSheet } = props
+  const { tab, onTab, members, messages, isHost, capacity, canSend, onSend, onKick, onTransfer, sheetOpen, onCloseSheet } = props
   const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight })
   }, [messages, tab])
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
     const text = draft.trim()
-    if (!text) return
-    onSend(text)
-    setDraft('')
+    if (!text || sending) return
+    setSending(true)
+    setError(null)
+    try {
+      await onSend(text)
+      setDraft('')
+    } catch (failure) {
+      // The text stays in the box. It is not sent again by itself: the server may have taken it, and a second copy would show twice.
+      setError(commandErrorMessage(failure))
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -48,7 +63,7 @@ export function RoomSidebar(props: Props) {
 
       <div className="side-tiles">
         {members.map((member) => (
-          <MemberTile key={member.id} member={member} />
+          <MemberTile key={member.membershipId} member={member} />
         ))}
       </div>
 
@@ -77,7 +92,7 @@ export function RoomSidebar(props: Props) {
               messages.map((message) => (
                 <div key={message.id} className={`chat-msg ${message.me ? 'mine' : ''}`}>
                   <div className="chat-meta">
-                    <strong>{message.me ? 'Bạn' : message.name}</strong>
+                    {!message.me && <strong>{message.name}</strong>}
                     <time>{message.time}</time>
                   </div>
                   <p>{message.text}</p>
@@ -85,12 +100,24 @@ export function RoomSidebar(props: Props) {
               ))
             )}
           </div>
-          <form className="chat-form" onSubmit={submit}>
+          {error && (
+            <p className="chat-error" role="alert">
+              {error}
+            </p>
+          )}
+          <form className="chat-form" onSubmit={(event) => void submit(event)}>
             <button type="button" className="icon-btn" aria-label="Chọn emoji" onClick={() => setDraft((text) => `${text}😊`)}>
               <Icon name="smile" size={20} />
             </button>
-            <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Nhắn gì đó…" maxLength={500} aria-label="Tin nhắn" />
-            <button type="submit" className="icon-btn send" aria-label="Gửi" disabled={!draft.trim()}>
+            <input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder={canSend ? 'Nhắn gì đó…' : 'Đang mất kết nối…'}
+              maxLength={MAX_LENGTH}
+              disabled={!canSend}
+              aria-label="Tin nhắn"
+            />
+            <button type="submit" className="icon-btn send" aria-label="Gửi" disabled={!canSend || sending || !draft.trim()}>
               <Icon name="send" size={18} />
             </button>
           </form>
@@ -101,7 +128,7 @@ export function RoomSidebar(props: Props) {
             {members.length}/{capacity} người trong phòng
           </p>
           {members.map((member) => (
-            <div key={member.id} className="person">
+            <div key={member.membershipId} className="person">
               <Avatar name={member.name} tone={member.tone} size={36} />
               <div className="person-info">
                 <strong>
@@ -110,15 +137,12 @@ export function RoomSidebar(props: Props) {
                 </strong>
                 <span>{member.host ? 'Host' : member.online ? 'Thành viên' : 'Đang kết nối lại…'}</span>
               </div>
-              <span className={`person-mic ${member.micOn ? '' : 'muted'}`} aria-label={member.micOn ? 'Micro bật' : 'Micro tắt'}>
-                <Icon name={member.micOn ? 'mic' : 'micOff'} size={15} />
-              </span>
-              {role === 'host' && !member.me && (
+              {isHost && !member.me && (
                 <span className="person-actions">
-                  <button className="chip-btn" onClick={() => onTransfer(member.id)}>
+                  <button className="chip-btn" disabled={!member.online} title={member.online ? undefined : 'Chỉ chuyển Host cho người đang kết nối'} onClick={() => onTransfer(member.membershipId)}>
                     Chuyển Host
                   </button>
-                  <button className="chip-btn danger" onClick={() => onKick(member.id)}>
+                  <button className="chip-btn danger" onClick={() => onKick(member.membershipId)}>
                     Mời ra
                   </button>
                 </span>
