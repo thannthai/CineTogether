@@ -51,6 +51,9 @@ class RoomsLeaveTests {
                 + "now() + interval '3 hours', CASE WHEN :status = 'ENDED' THEN now() END, "
                 + "CASE WHEN :status = 'ENDED' THEN 'HOST_ENDED' END)")
                 .param("id", roomId).param("code", code).param("host", hostUserId).param("status", status).update();
+        // A room always has its playback state (it is created with it).
+        jdbc.sql("INSERT INTO room_playback_states (room_id, status, position_ms, reference_at, version) VALUES (:id, 'PAUSED', 0, now(), 0)")
+                .param("id", roomId).update();
         return new TestRoom(roomId, code);
     }
 

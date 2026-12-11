@@ -325,6 +325,17 @@ Only the current Host can change shared playback state.
 - **Play:** Record the current position and resume shared playback.
 - **Pause:** Calculate and store the current expected position, then pause.
 - **Seek:** Update the reference position to a valid target.
+**Nobody at the remote.** When no connected Host holds the remote, a running playback stops where it had got to (a system `PAUSE`: the
+position is the expected one at that moment, the version goes up by one, and `PLAYBACK_UPDATED` is broadcast), so the room starts again
+together, from one point, when the Host (or the next Host) presses play. This applies when:
+
+- the current connection of the Host is lost (closed, reloaded, dead), in the same locked operation as the detach (§4.2);
+- the Host leaves and no connected member can take over (the room awaits a Host);
+- the backend starts (startup recovery: every active room's running playback stops, since no connection survives).
+
+It does not apply when the Host hands the room over by leaving (a connected member becomes Host and the playback goes on), when a member
+who is not the Host loses a connection, when the Host opens the room on another device (replacement, §4.3), or when the late close of a
+replaced connection arrives.
 - **Change Content:** Change movie or episode and reset playback to `PAUSED` at the beginning.
 
 After each accepted state change, the backend increments the state version and distributes the updated snapshot.

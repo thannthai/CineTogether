@@ -14,7 +14,8 @@ import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
  * Startup recovery (watch-party.md §3). Connections live only in memory, so a backend that has just started holds none; yet the database
  * may still say that members are CONNECTED (the previous run ended without saying goodbye). Before the first WebSocket is accepted, every
  * such member becomes DISCONNECTED with a fresh reservation (the usual grace period, so they can reconnect), and every active room with
- * nobody connected starts its empty-room clock now (the downtime is not counted against the room).
+ * nobody connected starts its empty-room clock now (the downtime is not counted against the room). A playback that was running is
+ * stopped where it had got to, since nobody is left to hold the remote.
  */
 @Component
 public class StartupRecovery implements SmartInitializingSingleton {
@@ -57,6 +58,17 @@ public class StartupRecovery implements SmartInitializingSingleton {
                             UPDATE watch_rooms r SET empty_since = now()
                              WHERE r.status = 'ACTIVE' AND r.empty_since IS NULL
                                AND NOT EXISTS (SELECT 1 FROM room_memberships m WHERE m.room_id = r.id AND m.status = 'CONNECTED')
+                            """)
+                    .update();
+            // Nobody is connected, so nobody holds the remote: a playback that was running stops where it had got to, like when the Host's
+            // connection is lost (the version goes up by one, as with any change).
+            jdbc.sql("""
+                            UPDATE room_playback_states p
+                               SET status = 'PAUSED',
+                                   position_ms = p.position_ms + GREATEST(0, (extract(epoch FROM (now() - p.reference_at)) * 1000)::bigint),
+                                   reference_at = now(), version = p.version + 1
+                              FROM watch_rooms r
+                             WHERE r.id = p.room_id AND r.status = 'ACTIVE' AND p.status = 'PLAYING'
                             """)
                     .update();
             return converted;

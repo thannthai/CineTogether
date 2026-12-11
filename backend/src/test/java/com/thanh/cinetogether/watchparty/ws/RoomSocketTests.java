@@ -388,6 +388,24 @@ class RoomSocketTests {
         member.awaitClose();
     }
 
+    // ---- nobody at the remote ----
+
+    @Test
+    void whenTheHostsSocketClosesThePlaybackPausesAndTheOthersAreTold() throws Exception {
+        Setup room = roomWithAHostAndAMember();
+        WsTestClient host = connectedAs(room, "host-token");
+        WsTestClient member = connectedAs(room, "member-token");
+        host.send(command("c1", "PLAY", 3, ""));
+        host.awaitType("COMMAND_ACK");
+        member.awaitType("PLAYBACK_UPDATED");
+
+        host.close();
+
+        JsonNode paused = member.awaitType("PLAYBACK_UPDATED");
+        assertThat(paused.path("payload").path("status").stringValue()).isEqualTo("PAUSED");
+        assertThat(paused.path("payload").path("version").longValue()).isEqualTo(5L);
+    }
+
     // ---- the playback ----
 
     @Test

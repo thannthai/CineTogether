@@ -27,6 +27,7 @@ import com.thanh.cinetogether.watchparty.domain.playback.MovieSelection;
 import com.thanh.cinetogether.watchparty.domain.playback.PlaybackCommand;
 import com.thanh.cinetogether.watchparty.domain.playback.PlaybackRules;
 import com.thanh.cinetogether.watchparty.domain.playback.PlaybackState;
+import com.thanh.cinetogether.watchparty.domain.playback.PlaybackStatus;
 import com.thanh.cinetogether.watchparty.domain.room.EndReason;
 import com.thanh.cinetogether.watchparty.domain.room.HostOnlyException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
@@ -201,6 +202,9 @@ public class Rooms {
         return switch (outcome) {
             case RoomOutcome.Done<LeaveWork> done -> {
                 publishLeave(roomId, userId, done.value().kind());
+                if (done.value().paused() != null) {
+                    events.publishEvent(new RoomEvent.PlaybackUpdated(roomId, done.value().paused()));
+                }
                 yield done.value().result();
             }
             case RoomOutcome.Ended<LeaveWork> ended -> throw new RoomEndedException(ended.reason());
@@ -209,7 +213,7 @@ public class Rooms {
     }
 
     // What came out of a leave inside the transaction: the answer for the leaver, and what the room decided (to tell the others).
-    private record LeaveWork(LeaveResult result, LeaveDecision.Kind kind) {
+    private record LeaveWork(LeaveResult result, LeaveDecision.Kind kind, PlaybackState paused) {
     }
 
     // The leaver's connection is closed; a room that ended is over for everyone; otherwise the others read the snapshot again.
@@ -248,7 +252,10 @@ public class Rooms {
             case HOST_TRANSFERRED -> LeaveResult.Outcome.HOST_TRANSFERRED;
             case ROOM_ENDED -> LeaveResult.Outcome.ROOM_ENDED;
         }, decision.newHostUserId());
-        return new LeaveWork(result, decision.kind());
+        // A Host who leaves with nobody connected to take over leaves nobody at the remote: the playback stops. When somebody takes over,
+        // it goes on.
+        PlaybackState paused = decision.kind() == LeaveDecision.Kind.AWAITING_HOST ? pausePlayback(room, now) : null;
+        return new LeaveWork(result, decision.kind(), paused);
     }
 
     // Joins a room by its invitation code: the user gets a seat reserved for the length of the reconnect deadline.
@@ -401,18 +408,39 @@ public class Rooms {
     // A connection was lost or closed. Only the member's current connection counts: a late "closed" from one that was replaced (or from a
     // member who has left or been removed) changes nothing, or it would mark the new connection as lost.
     public void detach(UUID userId, UUID roomId, UUID connectionId) {
-        RoomOutcome<Boolean> outcome = operations.run(roomId, (room, now) -> {
+        RoomOutcome<DetachWork> outcome = operations.run(roomId, (room, now) -> {
             Optional<RoomMembership> member = memberships.findByRoomIdAndUserId(room.getId(), userId);
             if (member.isEmpty() || !connectionId.equals(member.get().getConnectionId())) {
-                return false;
+                return new DetachWork(false, null);
             }
             member.get().detach(now, policy);
-            return true;
+            // Nobody holds the remote now: the playback stops where it had got to, so the room starts again together, from that point.
+            PlaybackState paused = userId.equals(room.getHostUserId()) ? pausePlayback(room, now) : null;
+            return new DetachWork(true, paused);
         });
         // A room that ended or is gone has nobody left to tell; the frame has already announced an ending of its own.
-        if (outcome instanceof RoomOutcome.Done<Boolean> done && done.value()) {
+        if (outcome instanceof RoomOutcome.Done<DetachWork> done && done.value().detached()) {
             events.publishEvent(new RoomEvent.RoomChanged(roomId, RoomEvent.Reason.MEMBER_DISCONNECTED, connectionId));
+            if (done.value().paused() != null) {
+                events.publishEvent(new RoomEvent.PlaybackUpdated(roomId, done.value().paused()));
+            }
         }
+    }
+
+    private record DetachWork(boolean detached, PlaybackState paused) {
+    }
+
+    // Stops a playback that is running, at the position it has reached (a system pause: the version goes up by one like any change).
+    // Null when it was not playing, so there is nothing to tell.
+    private PlaybackState pausePlayback(WatchRoom room, Instant now) {
+        RoomPlaybackState row = playbackStates.findById(room.getId()).orElseThrow();
+        PlaybackState current = row.toState();
+        if (current.status() != PlaybackStatus.PLAYING) {
+            return null;
+        }
+        PlaybackState paused = PlaybackRules.apply(current, new PlaybackCommand(PlaybackCommand.Action.PAUSE, current.version(), null, null), now);
+        row.update(paused);
+        return paused;
     }
 
     // The Host changes the shared playback. The permission is checked under the room lock: the sender must be the connected Host AND

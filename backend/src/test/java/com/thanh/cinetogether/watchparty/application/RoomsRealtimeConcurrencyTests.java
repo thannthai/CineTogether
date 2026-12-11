@@ -164,4 +164,27 @@ class RoomsRealtimeConcurrencyTests {
         }
     }
 
+    // The Host reloads: the old connection's "closed" and the new connection's attach arrive together. Either order ends with the Host
+    // connected through the new connection, and the playback either untouched (the attach came first, so the close was not the current
+    // connection's) or paused once (the close came first); never anything else.
+    @Test
+    void aHostWhoReloadsEndsConnectedAndThePlaybackIsEitherUntouchedOrPausedOnce() throws Exception {
+        for (int round = 0; round < ROUNDS; round++) {
+            UUID host = fixtures.user("Minh");
+            UUID roomId = fixtures.room("PRIVATE", host).selection("kkphim", "movie-1", "ep-1").playback("PLAYING", 5_000, 3, "10 seconds").insert();
+            UUID oldConnection = UUID.randomUUID();
+            UUID newConnection = UUID.randomUUID();
+            fixtures.connectedMember(roomId, host, oldConnection);
+
+            Concurrently.runAllAtOnce(List.of(() -> {
+                rooms.detach(host, roomId, oldConnection);
+                return "closed";
+            }, () -> rooms.attach(host, roomId, newConnection)));
+
+            assertThat(memberRow(roomId, host)).as("round %d", round).containsEntry("status", "CONNECTED").containsEntry("connection_id", newConnection);
+            Map<String, Object> playback = jdbc.sql("SELECT status, version FROM room_playback_states WHERE room_id = :id").param("id", roomId).query().singleRow();
+            assertThat(List.of(playback.get("status") + ":" + playback.get("version"))).as("round %d", round).containsAnyOf("PLAYING:3", "PAUSED:4");
+        }
+    }
+
 }

@@ -914,6 +914,10 @@ eligibility, the sender's connection, and `expectedVersion`.
 
 Accepted commands update the playback snapshot and increment its version exactly once.
 
+The backend also changes the playback by itself, as a `PAUSE`, when no connected Host holds the remote (the Host's connection is lost, the Host
+leaves with nobody connected to take over, or the backend restarts); clients learn it from `PLAYBACK_UPDATED` like any other change (see
+`watch-party.md` §6.2).
+
 A version mismatch produces `STALE_PLAYBACK_VERSION`; the client must resynchronize.
 
 Clients should await acknowledgments or serialize successive Host commands.

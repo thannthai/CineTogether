@@ -136,4 +136,21 @@ class StartupRecoveryTests {
         assertThat(recovery.recover()).isZero();
     }
 
+    // Nobody is connected after a restart, so nobody holds the remote: a playback that was running stops where it had got to.
+    @Test
+    void aPlaybackThatWasRunningStopsWhereItHadGotTo() {
+        UUID host = fixtures.user("Minh");
+        UUID roomId = fixtures.room("PRIVATE", host).selection("kkphim", "movie-1", "ep-1").playback("PLAYING", 5_000, 3, "10 seconds").insert();
+        fixtures.connectedMember(roomId, host, UUID.randomUUID());
+        UUID pausedRoom = fixtures.room("PRIVATE", host).selection("kkphim", "movie-1", "ep-1").playback("PAUSED", 7_000, 2, "10 seconds").insert();
+
+        recovery.recover();
+
+        Map<String, Object> row = jdbc.sql("SELECT status, position_ms, version FROM room_playback_states WHERE room_id = :id").param("id", roomId).query().singleRow();
+        assertThat(row).containsEntry("status", "PAUSED").containsEntry("version", 4L);
+        assertThat((Long) row.get("position_ms")).isBetween(14_500L, 17_000L);
+        // What was already paused is not touched.
+        assertThat(jdbc.sql("SELECT version FROM room_playback_states WHERE room_id = :id").param("id", pausedRoom).query(Long.class).single()).isEqualTo(2L);
+    }
+
 }
