@@ -100,6 +100,32 @@ public class RoomMembership {
         this.reconnectDeadlineAt = null;
     }
 
+    // A WebSocket connection was attached (docs/design/watch-party.md §4.1): the member is connected through this connection, and only
+    // this one may act for them. The reservation is no longer needed.
+    public void attach(UUID newConnectionId, Instant now) {
+        this.status = MembershipStatus.CONNECTED;
+        this.statusChangedAt = now;
+        this.connectionId = newConnectionId;
+        this.reconnectDeadlineAt = null;
+    }
+
+    // The connection was lost (watch-party.md §4.2): the slot stays reserved for the grace period, so the member can come back.
+    public void detach(Instant now, RoomPolicy policy) {
+        this.status = MembershipStatus.DISCONNECTED;
+        this.statusChangedAt = now;
+        this.connectionId = null;
+        this.reconnectDeadlineAt = policy.reconnectDeadline(now);
+    }
+
+    public UUID getUserId() {
+        return userId;
+    }
+
+    // The one connection allowed to act for the member, or null while they are not connected.
+    public UUID getConnectionId() {
+        return connectionId;
+    }
+
     // The reservation ran out: the slot is released. The schema allows an EXPIRED member neither a connection nor a deadline.
     public void expire(Instant now) {
         this.status = MembershipStatus.EXPIRED;

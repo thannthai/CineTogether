@@ -47,6 +47,15 @@ public final class RoomFixtures {
         return id;
     }
 
+    // A CONNECTED member through a connection whose id the test knows. Returns the membership id.
+    public UUID connectedMember(UUID roomId, UUID userId, UUID connectionId) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("INSERT INTO room_memberships (id, room_id, user_id, status, joined_at, status_changed_at, connection_id) "
+                + "VALUES (:id, :room, :user, 'CONNECTED', now() - interval '30 minutes', now() - interval '30 minutes', :connection)")
+                .param("id", id).param("room", roomId).param("user", userId).param("connection", connectionId).update();
+        return id;
+    }
+
     public final class RoomBuilder {
 
         private final String visibility;
@@ -59,6 +68,10 @@ public final class RoomFixtures {
         private String providerKey;
         private String movieId;
         private String episodeId;
+        private String playbackStatus = "PAUSED";
+        private long positionMs;
+        private long version;
+        private String referenceAgo = "0 seconds";
 
         private RoomBuilder(String visibility, UUID hostUserId) {
             this.visibility = visibility;
@@ -99,6 +112,16 @@ public final class RoomFixtures {
             return this;
         }
 
+        // The shared playback as it is stored: PLAYING needs a movie chosen (a CHECK of the table); referenceAgo is how long ago the
+        // position was set.
+        public RoomBuilder playback(String status, long positionMs, long version, String referenceAgo) {
+            this.playbackStatus = status;
+            this.positionMs = positionMs;
+            this.version = version;
+            this.referenceAgo = referenceAgo;
+            return this;
+        }
+
         public UUID insert() {
             UUID roomId = UUID.randomUUID();
             jdbc.sql("INSERT INTO watch_rooms (id, invite_code, visibility, host_user_id, status, created_at, expires_at, "
@@ -110,9 +133,11 @@ public final class RoomFixtures {
                     .param("visibility", visibility).param("host", hostUserId).param("status", status)
                     .param("createdAgo", createdAgo).param("expiresIn", expiresIn).param("emptyAgo", emptyAgo).update();
             jdbc.sql("INSERT INTO room_playback_states (room_id, provider_key, movie_external_id, episode_external_id, status, "
-                    + "position_ms, reference_at, version) VALUES (:id, :provider, :movie, :episode, 'PAUSED', 0, now(), 0)")
+                    + "position_ms, reference_at, version) VALUES (:id, :provider, :movie, :episode, :status, :position, "
+                    + "now() - CAST(:referenceAgo AS interval), :version)")
                     .param("id", roomId).param("provider", providerKey).param("movie", movieId)
-                    .param("episode", episodeId).update();
+                    .param("episode", episodeId).param("status", playbackStatus).param("position", positionMs)
+                    .param("referenceAgo", referenceAgo).param("version", version).update();
             return roomId;
         }
 

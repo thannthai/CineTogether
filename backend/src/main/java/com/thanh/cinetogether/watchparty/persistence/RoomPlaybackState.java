@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.thanh.cinetogether.watchparty.domain.playback.MovieSelection;
+import com.thanh.cinetogether.watchparty.domain.playback.PlaybackState;
 import com.thanh.cinetogether.watchparty.domain.playback.PlaybackStatus;
 
 import jakarta.persistence.Column;
@@ -86,6 +87,23 @@ public class RoomPlaybackState {
 
     public long getVersion() {
         return version;
+    }
+
+    // The playback as the rules see it.
+    public PlaybackState toState() {
+        return new PlaybackState(selection(), status, positionMs, referenceAt, version);
+    }
+
+    // Saves what the rules decided. Hibernate writes it with the transaction.
+    public void update(PlaybackState next) {
+        MovieSelection selection = next.selection();
+        this.providerKey = selection == null ? null : selection.providerKey();
+        this.movieExternalId = selection == null ? null : selection.movieId();
+        this.episodeExternalId = selection == null ? null : selection.episodeId();
+        this.status = next.status();
+        this.positionMs = next.positionMs();
+        this.referenceAt = next.referenceAt();
+        this.version = next.version();
     }
 
     public UUID getRoomId() {

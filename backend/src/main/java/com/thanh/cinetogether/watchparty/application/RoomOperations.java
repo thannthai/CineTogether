@@ -2,10 +2,12 @@ package com.thanh.cinetogether.watchparty.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -29,23 +31,30 @@ public class RoomOperations {
     private final RoomMemberships memberships;
     private final RoomPolicy policy;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
 
     RoomOperations(WatchRooms watchRooms, RoomMemberships memberships, RoomPolicy policy, Clock clock,
-                   PlatformTransactionManager transactionManager) {
+                   ApplicationEventPublisher events, PlatformTransactionManager transactionManager) {
         this.watchRooms = watchRooms;
         this.memberships = memberships;
         this.policy = policy;
         this.clock = clock;
+        this.events = events;
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
     public <T> RoomOutcome<T> run(UUID roomId, RoomAction<T> action) {
-        return transaction.execute(status -> runLocked(roomId, action));
+        // What the frame itself found out (a reservation that ran out, a new Host, a room that ended on its deadline) is told to the
+        // people connected only once the transaction has committed: if it rolls back, nothing happened and nothing is told.
+        List<RoomEvent> happened = new ArrayList<>();
+        RoomOutcome<T> outcome = transaction.execute(status -> runLocked(roomId, action, happened));
+        happened.forEach(events::publishEvent);
+        return outcome;
     }
 
     // Runs inside the transaction. A refusal is returned, never thrown: an exception would roll the transaction back.
-    private <T> RoomOutcome<T> runLocked(UUID roomId, RoomAction<T> action) {
+    private <T> RoomOutcome<T> runLocked(UUID roomId, RoomAction<T> action, List<RoomEvent> happened) {
         Optional<WatchRoom> locked = watchRooms.findByIdForUpdate(roomId);
         if (locked.isEmpty()) {
             return new RoomOutcome.NotFound<>();
@@ -60,9 +69,10 @@ public class RoomOperations {
         Optional<EndReason> expired = policy.expiredReason(room.getExpiresAt(), room.getEmptySince(), now);
         if (expired.isPresent()) {
             room.end(expired.get(), now);
+            happened.add(new RoomEvent.RoomEnded(roomId, expired.get()));
             return new RoomOutcome.Ended<>(expired.get());
         }
-        normalize(room, now);
+        normalize(room, now, happened);
         T result = action.apply(room, now);
         updateEmptyClock(room, now);
         return new RoomOutcome.Done<>(result);
@@ -77,7 +87,7 @@ public class RoomOperations {
 
     // Brings the room up to date with the clock before anything is decided on it (watch-party.md §7.4, step 2): reservations
     // that ran out are released and a Host who lost the room is replaced. Hibernate saves the changes with the transaction.
-    private void normalize(WatchRoom room, Instant now) {
+    private void normalize(WatchRoom room, Instant now, List<RoomEvent> happened) {
         List<RoomMembership> members = memberships.findByRoomId(room.getId());
         RoomNormalization normalization = RoomNormalization.of(room.getHostUserId(),
                 members.stream().map(RoomMembership::toState).toList(), now);
@@ -86,8 +96,12 @@ public class RoomOperations {
                 member.expire(now);
             }
         }
+        if (!normalization.expiredMembershipIds().isEmpty()) {
+            happened.add(new RoomEvent.RoomChanged(room.getId(), RoomEvent.Reason.MEMBER_EXPIRED));
+        }
         if (normalization.hostChanged()) {
             room.changeHost(normalization.hostUserId());
+            happened.add(new RoomEvent.RoomChanged(room.getId(), RoomEvent.Reason.HOST_CHANGED));
         }
     }
 
