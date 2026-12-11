@@ -193,22 +193,34 @@ Mỗi dòng là một bước nhỏ, theo thứ tự.
   Về TDD: giai đoạn này test được viết cùng lúc với code, **không có lần chạy RED riêng** (kể cả `PlaybackRulesTests`); độ tin cậy đến từ kiểm tra đột biến (bỏ khoá làm 4 test đồng thời đỏ; 9/9 đột
   biến bị bắt sau khi thêm test còn thiếu). Chưa có test riêng cho: nhánh `detach` ngay khi socket đóng giữa lúc `attach`, và việc đăng ký trước `attach` có thể làm sự kiện tới trước snapshot.
   Hạn chế đã biết: tin phát đồng bộ trong luồng gọi, nên một `kick`, `end` hay `leave` qua REST có thể chờ tới 5 giây (giới hạn gửi) cho mỗi socket chậm.
-- Chưa làm trong giai đoạn này (nằm ở Giai đoạn 4): sweeper (4.3). Nên **không triển khai Giai đoạn 3 lên môi trường thật trước khi có 4.3**: không có sweeper thì việc chuyển Host sau 30 giây chỉ
+- (Đã giải quyết ở Giai đoạn 4, mục 4.3.) Trước đó: nên **không triển khai Giai đoạn 3 lên môi trường thật trước khi có 4.3**: không có sweeper thì việc chuyển Host sau 30 giây chỉ
   xảy ra khi có ai chạm vào phòng và những người chỉ xem không nhận `HOST_CHANGED`.
 
 ### Giai đoạn 4 — Chat & Connection Recovery [milestone 6]
-- [ ] 4.1 `CHAT_SEND`: văn bản thuần, không rỗng, ≤1000 ký tự, chỉ thành viên CONNECTED; lưu rồi broadcast `CHAT_MESSAGE`;
-      không đổi version playback.
-- [ ] 4.2 `GET /rooms/{roomId}/messages?limit=50` (mới nhất, đúng thứ tự thời gian, tên người gửi hiện tại); không truy cập
-      được sau khi phòng ENDED.
-- [ ] 4.3 Sweeper `@Scheduled` (D4) dùng chung đường chuyển trạng thái có khoá: DISCONNECTED quá hạn → EXPIRED (+ chuyển
-      Host hoặc chờ Host), `EMPTY_TIMEOUT`, `MAX_LIFETIME`. Test: bộ hẹn giờ cũ **không** đóng phòng sau khi mọi người đã
-      kết nối lại (kiểm lại trạng thái hiện tại).
-- [ ] 4.4 (đã kéo sang 3.8b) Khởi động lại backend (§3 "Startup Recovery"): chuyển CONNECTED → DISCONNECTED (giữ chỗ 30 giây, xoá
-      `connection_id`), đặt `empty_since` khi cần, trước khi nhận WebSocket. Test bằng cách khởi động lại context.
-- [ ] 4.5 Xoá tin nhắn trong 24 giờ sau khi phòng kết thúc (job dọn dẹp).
-- [ ] 4.6 Test các tình huống đua trong bảng `watch-party.md` §7.2 (leave / reconnect / transfer / expiry).
-- [ ] 4.7 Cập nhật `progress.md`. Tích milestone 6.
+Đã duyệt và làm liền cả giai đoạn ngày 2026-12-11, theo thứ tự sweeper (A) → chat (B, C) → dọn chat (D) → test tranh chấp (E) → tài liệu (F).
+- [x] 4.1 `CHAT_SEND` (chặng B): văn bản thuần, không rỗng, ≤1000 ký tự (đếm theo code point), chỉ thành viên CONNECTED qua đúng kết nối hiện tại; lưu rồi
+      broadcast `CHAT_MESSAGE` cho cả phòng (kể cả người gửi), người gửi nhận `COMMAND_ACK {messageId}`; không đổi version playback.
+  - [x] B1 Luật thuần `ChatContent` (cắt khoảng trắng hai đầu; từ chối rỗng, NUL và ký tự điều khiển trừ `\n`, surrogate lẻ; 21 test).
+  - [x] B2 `RoomChatMessage` + `RoomChatMessages` (id IDENTITY, `created_at` từ `Clock`; 5 test).
+  - [x] B3 `RoomChat.send` trong khung `RoomOperations.run` (kiểm CONNECTED và `connection_id` dưới khoá; tên người gửi tra sau commit; sự kiện
+        `RoomEvent.ChatPosted` phát sau commit; 11 test).
+  - [x] B4 WebSocket: `CHAT_SEND` trong `RoomSocketHandler`, `CHAT_MESSAGE` trong `RoomEventBroadcaster`; test `chatIsNotAvailableYet` đổi thành 4 test chat.
+- [x] 4.2 `GET /rooms/{roomId}/messages?limit=50` (chặng C): `ChatHistoryLimit` (mặc định và tối đa 50, ngoài 1 đến 50 thì 400), `RoomChat.recent` trong khung
+      (người giữ chỗ đọc được, kể cả DISCONNECTED còn hạn; người lạ 403; ENDED hoặc quá hạn chưa sweep 410; thứ tự thời gian; tên hiện tại), `RoomMessagesController`;
+      thêm vào `RoomAccessRulesTests`. Đã kiểm tra đột biến: bỏ điều kiện phòng khỏi truy vấn thì test đỏ.
+- [x] 4.3 Sweeper (chặng A, làm trước): `RoomSweepQueries` (chỉ đọc, không khoá, ba nhánh UNION chỉ trên phòng ACTIVE), `RoomSweeper` (`sweep(now)`, `process(roomId)` gọi khung
+      `RoomOperations.run`, mỗi phòng một transaction, lỗi từng phòng được bắt riêng), `@Scheduled(fixedDelay)` 5 giây, cấu hình `app.watch-party.sweeper.{enabled,interval}`,
+      `spring.task.scheduling.pool.size: 2`; tắt trong test (`build.gradle.kts`). Test: truy vấn (7), sweeper (8), cách ly lỗi (1), end to end qua WebSocket thật: người chỉ xem nhận
+      `HOST_CHANGED` (1), bộ hẹn cũ không đóng nhầm phòng (trong `RoomSweeperTests`). Đã kiểm tra đột biến: bỏ điều kiện `ACTIVE` thì test phòng ENDED còn thành viên đỏ.
+- [x] 4.4 (đã làm ở 3.8b) Khôi phục khi khởi động: `StartupRecovery`.
+- [x] 4.5 Dọn chat (chặng D): `ChatCleanup` xoá tin của mọi phòng ENDED mỗi giờ (`app.watch-party.chat-cleanup.{enabled,interval}`), không cần khoá phòng vì sau ENDED không ghi thêm
+      tin nào. 3 test; đột biến: bỏ điều kiện `ENDED` thì test đỏ.
+- [x] 4.6 Test tranh chấp (chặng E): chat với end và chat với kick (không tin nào được lưu sau lúc đổi, so `created_at` với `ended_at` hoặc `status_changed_at`), sweeper với leave
+      (một Host), sweeper với attach của người hết hạn, Host kết nối lại trong lúc sweep, nhiều sweep cùng một phòng chỉ kết thúc và báo một lần. 10 vòng mỗi test. Bỏ `@Lock` thì 4 trong 6
+      test đỏ (hai test còn lại kiểm kết quả cuối, đúng cả khi có và không có khoá).
+- [x] 4.7 Cập nhật `progress.md`, `api.md` (§2.3 D, §3.3, §3.4), `watch-party.md` (§7.4, §8). **Milestone 6 để chưa tích** (như milestone 5): giao diện chat và phần trình duyệt thuộc Giai đoạn 5.
+- Kết quả giai đoạn 4 (2026-12-11): `./gradlew test` 803 xanh (97 test mới). Một test cũ lỗi chập chờn (`aCommandWithAnExpiredTokenIsRefused`: watchdog đóng socket trước khi client gửi)
+  đã sửa cho chấp nhận cả hai thứ tự. Chưa kiểm tay bằng token Supabase thật và chưa chạy sweeper trên server thật bằng tay.
 
 ### Giai đoạn 5 — Nối frontend vào backend thật
 - [ ] 5.1 `features/party/api`: REST (tạo, vào, snapshot, tin nhắn, leave, transfer, kick, end) bằng client có token

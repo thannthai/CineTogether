@@ -310,7 +310,7 @@ updated, with the user's approval, when that phase starts; an in-memory counter 
 sweeper for deadlines; a 1.5 second drift threshold to start with, tuned by testing; `catalog` exposes a small public check for a
 movie and episode. Next: phase 0 and step 1.1 (pure rules, test first). Nothing of the plan is implemented yet.
 
-Watch Party backend (2026-12-01 to 2026-12-05; `./gradlew test` 706 tests pass; the live checklist with a commit per step is
+Watch Party backend (2026-12-01 to 2026-12-11; `./gradlew test` 803 tests pass; the live checklist with a commit per step is
 `docs/development/watch-party-plan.md`): phase 1 (Room Management, steps 1.1 to 1.10) is done in the backend; steps 1.8 to 1.10 are not committed yet and nothing is pushed.
 Module `watchparty` (`domain/{room,membership,playback}`, `application`, `persistence`, `infrastructure`, `web`). Pure rules:
 `MembershipRules`, `HostSuccession`, `RoomPolicy` (limits and the capacity of 6), `InviteCodes`, `RoomNormalization`, `RoomCapacity`,
@@ -350,12 +350,24 @@ replaced one changes nothing. The Host's `PLAYBACK_COMMAND` (`SELECT`, `PLAY`, `
 pure `PlaybackRules` (`expectedVersion`, one version per accepted command). What happened is told only after the commit: `Rooms` and the frame publish `RoomEvent`s and `ws` listens
 (`RoomEventBroadcaster`), so the application knows nothing of WebSocket; kick, leave, end and transfer of phase 1 now close or notify the sockets. `ConnectionWatchdog` closes
 connections that never authenticate, whose token ran out, or that are silent, and pings the rest; a connection may send 60 messages per 10 seconds. `StartupRecovery` (moved up
-from 4.4) turns every CONNECTED member into a reservation before the first socket is accepted. Not done: chat (phase 4), the sweeper (4.3), the frontend. **Do not deploy phase 3 before
-the sweeper (4.3):** without it the Host failover after the grace only happens when somebody touches the room, and people who just watch do not get `HOST_CHANGED`. Not checked by
+from 4.4) turns every CONNECTED member into a reservation before the first socket is accepted. Not done: the frontend. The sweeper (4.3), which was the reason not to deploy phase 3 without it, is now done (see phase 4 below). Not checked by
 hand: a successful `AUTH` with a real Supabase token (the tests use a fake `JwtDecoder`). Known limits: events are sent in the publishing thread, so a REST kick, end or leave can wait up to the 5 s send limit for each slow socket; two paths have no test of their own
-(detaching when the socket closed during `attach`, and the events that may reach a connection before its snapshot, which `version` makes harmless). The socket error codes `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED`, `INTERNAL_ERROR` and `SESSION_REPLACED`, accepting a handshake that sends no `Origin`, and the close-code scheme (`api.md` §3.4 and §3.5) were approved by the user on 2026-12-11. Next: phase 4 (chat, sweeper, cleanup). Not done: the public-room join by `roomId` (2.1), WebSocket, chat, the sweeper, the frontend wiring,
+(detaching when the socket closed during `attach`, and the events that may reach a connection before its snapshot, which `version` makes harmless). The socket error codes `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED`, `INTERNAL_ERROR` and `SESSION_REPLACED`, accepting a handshake that sends no `Origin`, and the close-code scheme (`api.md` §3.4 and §3.5) were approved by the user on 2026-12-11. Phase 4 (chat, sweeper, cleanup) is done (2026-12-11). Next: phase 5 (the frontend wired to the real backend). Not done: the frontend wiring,
 camera and microphone (last phase). Open items kept in this file: the Render health check restart, scheduled rooms, room name and
 capacity for later.
+
+Phase 4 (chat and connection recovery, backend; 2026-12-11; `./gradlew test` 803 tests pass, 97 of them new): **the sweeper** (`RoomSweeper`, every 5 seconds, settings
+`app.watch-party.sweeper.*`) is a polling job: a read-only query (`RoomSweepQueries`, ACTIVE rooms only, one UNION branch per deadline) names the rooms that are probably due, and each is run
+through `RoomOperations.run`, which locks it and looks again; so a stale guess (the member reconnected a moment ago) changes nothing, a room ends once, and people who only watch now hear
+`HOST_CHANGED`, `ROOM_CHANGED` and `ROOM_ENDED`. Each room has its own transaction and a failing room does not stop the others; the scheduler has two threads so a slow broadcast cannot stall the
+connection watchdog. The background jobs are switched off in tests (`build.gradle.kts`) and tests call them directly. **Chat:** `CHAT_SEND` (`RoomChat.send`, in the room frame) accepts plain text
+(`ChatContent`: trimmed, not blank, at most 1000 characters counted as characters, no control characters except a line break, no NUL) from a CONNECTED member over their current connection, stores it, and
+tells the whole room `CHAT_MESSAGE` after the commit (the sender gets `COMMAND_ACK {messageId}`); `GET /rooms/{roomId}/messages?limit=` (`RoomChat.recent`) returns the latest 50 at most, oldest first, to any
+seat holder (a returning member reads before connecting); a limit outside 1 to 50 is 400, a room that ended or ran out of time is 410. `ChatCleanup` deletes the chat of ENDED rooms every hour (no lock needed: nothing is
+stored once a room has ended). The contract changes (the `{messageId}` acknowledgement, `limit` validation, control characters, removing `NOT_SUPPORTED`) were approved by the user on 2026-12-11 and are in `api.md`. A flaky
+older test (`aCommandWithAnExpiredTokenIsRefused`) was made to accept either order. Mutation checks: dropping the `ACTIVE` filter of the sweep query, the room filter of the history query, the `ENDED` filter of the cleanup, and the
+room lock each turned tests red (4 of the 6 new race tests notice the lock removal). Not checked by hand: the sweeper running on a real server for minutes, and a successful `AUTH` with a real Supabase token. Milestone "Realtime Chat &
+Connection Recovery" stays unticked: the chat screen and the browser side belong to phase 5. Known limit: with two backend instances overlapping during a deploy both sweep; the room lock keeps that harmless.
 
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
