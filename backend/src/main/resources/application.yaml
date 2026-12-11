@@ -2,6 +2,12 @@ spring:
   application:
     name: cinetogether
 
+  task:
+    scheduling:
+      # Two threads: the connection watchdog (every second) must not wait behind a sweep that is telling a slow socket about an ended room.
+      pool:
+        size: 2
+
   # Load local secrets from backend/.env (relative to the working directory, i.e. backend/ for Gradle).
   # Real environment variables take precedence, and the file is optional (CI/production use env vars).
   config:
@@ -46,6 +52,15 @@ app:
     max-messages: 60            # messages one connection may send per window
     message-window: 10s
     watchdog-interval: 1s
+  watch-party:
+    # Looks for rooms and reservations that ran out of time (watch-party.md §7.4); the first values, tuned by testing.
+    sweeper:
+      enabled: true
+      interval: 5s
+    # Deletes the chat of rooms that ended (FR-CHAT-05 allows 24 hours).
+    chat-cleanup:
+      enabled: true
+      interval: 1h
   rate-limit:
     # The public rooms need no token, so each client (by connection address) may make this many requests per window, shared by the
     # list and the preview; above it the answer is 429 RATE_LIMITED. In memory: right for one instance.

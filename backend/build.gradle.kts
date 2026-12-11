@@ -66,4 +66,8 @@ tasks.withType<Test> {
     // The public rooms are limited per client address; the tests share one address, so their limit is set far out of reach.
     // PublicRoomsRateLimitTests sets its own small limit.
     systemProperty("app.rate-limit.public-rooms.max-requests", "100000")
+    // The background jobs of the rooms stay off in tests, so they do not change rooms under a test's feet; each test that needs one
+    // turns it on itself, or calls it directly.
+    systemProperty("app.watch-party.sweeper.enabled", "false")
+    systemProperty("app.watch-party.chat-cleanup.enabled", "false")
 }
