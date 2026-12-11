@@ -43,6 +43,13 @@ class RoomEventBroadcaster {
                 .forEach(session -> messenger.send(session, "PLAYBACK_UPDATED", null, event.state())));
     }
 
+    // A chat message was stored: everyone connected to the room reads it, the sender too (the sender's own list is filled by this).
+    @EventListener
+    void on(RoomEvent.ChatPosted event) {
+        safely(event, () -> connections.inRoom(event.roomId())
+                .forEach(session -> messenger.send(session, "CHAT_MESSAGE", null, event.message())));
+    }
+
     // The room is over: everyone is told why, and every connection to it is closed.
     @EventListener
     void on(RoomEvent.RoomEnded event) {

@@ -457,7 +457,8 @@ the rejection as an outcome after commit, or commit the termination in its own t
 Consequently an expired room accepts no new connection, membership change, playback command, or chat message. A late
 WebSocket attachment cannot revive it: the deadline check runs before the attachment sets a member `CONNECTED` or
 clears `empty_since`. Timeout handlers use the same check and transition, so lazy and scheduled termination are
-equivalent. A disconnect event applies only if its connection identifier still matches the membership's `connection_id`.
+equivalent: the scheduled sweeper (every 5 seconds) only names the active rooms that are probably due (a deadline passed, an empty-room
+timeout, or a reservation that ran out) and runs each through this same locked operation, which looks at the current state again. A disconnect event applies only if its connection identifier still matches the membership's `connection_id`.
 
 These rules leave the business policy unchanged: an empty room stays recoverable until `empty_since + 15 minutes`, the
 four-hour limit applies independently, and a Host who leaves with no other valid membership remaining ends the room
@@ -473,7 +474,7 @@ The following details will be finalized during Database, API, or implementation 
 
 | Topic              | Remaining Decision                                 |
 |--------------------|----------------------------------------------------|
-| Timeout Processing | Sweeper interval and heartbeat/idle-timeout values |
+| Timeout Processing | Sweeper runs every 5 seconds (`app.watch-party.sweeper.interval`); heartbeat/idle values are in api.md §3.5 |
 | Playback Timing    | Clock offset estimation and drift thresholds       |
 
 These decisions should be resolved before implementing the affected functionality, without blocking unrelated

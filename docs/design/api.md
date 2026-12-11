@@ -120,7 +120,7 @@ Core error codes:
 - `PROVIDER_UNAVAILABLE`
 - `RATE_LIMITED`
 - `AUTH_FAILED` (WebSocket `AUTH` rejected)
-- `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED`, `INTERNAL_ERROR` (WebSocket only, see §3.4; added 2026-12-11)
+- `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `INTERNAL_ERROR` (WebSocket only, see §3.4; added 2026-12-11)
 
 The frontend maps error codes to user-facing Vietnamese messages.
 
@@ -602,9 +602,11 @@ Return the latest messages in chronological order. `senderDisplayName` is the se
 from `app_users`, so history stays renderable after the sender has left.
 
 - Default limit: `50`.
-- Maximum limit: `50`.
-- Only authorized members can retrieve messages.
-- History is inaccessible after the room ends.
+- Maximum limit: `50`; a `limit` below `1`, above `50` or not a number is `400 VALIDATION_ERROR` (not corrected).
+- Only a caller who holds a seat (`CONNECTED`, or `DISCONNECTED` within the reservation) can retrieve messages, so a member coming back
+  can read the history before connecting. Any other caller receives `403 MEMBERSHIP_REQUIRED`; an unknown room is `404 ROOM_NOT_FOUND`.
+- History is inaccessible after the room ends (`410 ROOM_ENDED`), including a room past its deadline that has not been swept yet. The
+  messages of an ended room are deleted by a periodic cleanup, within the 24 hours of FR-CHAT-05.
 
 #### E. Leave Room
 
@@ -930,7 +932,14 @@ Clients should await acknowledgments or serialize successive Host commands.
 
 The backend validates room membership and message content before persistence and broadcast.
 
-Message content must be plain text, nonblank, and limited to the database-supported maximum.
+Message content must be plain text (stored as sent, never read as markup, and shown by clients as text), nonblank, and at most 1000
+characters (counted as characters, so an emoji is one). Leading and trailing whitespace is removed before the content is checked and
+stored. Control characters are refused except a line break (`\n`); a NUL cannot be stored at all. A message that breaks these rules
+is answered with `ERROR` `VALIDATION_ERROR`; the connection stays open.
+
+Any `CONNECTED` member may send, over the connection that is currently theirs (a replaced connection is refused with
+`SESSION_REPLACED`); chat is not a Host power. The accepted message is announced to everyone connected to the room, the sender
+included, as `CHAT_MESSAGE`, which may arrive before the `COMMAND_ACK` (`{"messageId": 42}`).
 
 Chat messages do not change the playback state version.
 
@@ -1040,7 +1049,7 @@ Supported reasons:
 #### COMMAND_ACK
 
 The server echoes the original `requestId` and includes the resulting playback version or message ID when applicable. For a playback
-command the payload is `{"version": <the new version>}`; for a renewing `AUTH` it is empty. The accepted command is also announced to
+command the payload is `{"version": <the new version>}`; for a chat message it is `{"messageId": <the stored message's id>}`; for a renewing `AUTH` it is empty. The accepted command is also announced to
 everyone connected (the sender included) as `PLAYBACK_UPDATED`, which may arrive before the `COMMAND_ACK`.
 
 #### ERROR
@@ -1053,7 +1062,7 @@ Payload: `{"code", "message", "currentVersion"?}`. Codes used on the socket: `AU
 not received in time, a renewing token of another user), `TOKEN_EXPIRED`, `MEMBERSHIP_REQUIRED`, `ROOM_NOT_FOUND`, `ROOM_ENDED`,
 `HOST_ONLY`, `SESSION_REPLACED` (a command over a replaced connection), `STALE_PLAYBACK_VERSION`, `VALIDATION_ERROR` (a message or command
 that is not well formed or makes no sense), `INVALID_SELECTION`, `PROVIDER_UNAVAILABLE` (the movie of a `SELECT` could not be checked),
-`RATE_LIMITED`, `UNKNOWN_MESSAGE_TYPE`, `NOT_SUPPORTED` (`CHAT_SEND` until chat exists) and `INTERNAL_ERROR`. After an error that means the
+`RATE_LIMITED`, `UNKNOWN_MESSAGE_TYPE` and `INTERNAL_ERROR`. After an error that means the
 connection has no seat or the room is over (`MEMBERSHIP_REQUIRED`, `ROOM_NOT_FOUND`, `ROOM_ENDED`, `SESSION_REPLACED`, `TOKEN_EXPIRED`) and after
 any failure of the first `AUTH`, the server closes the socket.
 

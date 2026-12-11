@@ -308,14 +308,84 @@ class RoomSocketTests {
         assertThat(client.awaitType("ROOM_SNAPSHOT").path("requestId").stringValue()).isEqualTo("s2");
     }
 
+    // ---- the chat ----
+
+    private static String chat(String requestId, String content) {
+        return "{\"type\":\"CHAT_SEND\",\"requestId\":\"" + requestId + "\",\"payload\":{\"content\":\"" + content + "\"}}";
+    }
+
     @Test
-    void chatIsNotAvailableYet() throws Exception {
+    void aMessageIsToldToEveryoneInTheRoomAndAcknowledgedToTheSender() throws Exception {
         Setup room = roomWithAHostAndAMember();
-        WsTestClient client = connectedAs(room, "member-token");
+        WsTestClient host = connectedAs(room, "host-token");
+        WsTestClient member = connectedAs(room, "member-token");
 
-        client.send("{\"type\":\"CHAT_SEND\",\"requestId\":\"c1\",\"payload\":{\"content\":\"hi\"}}");
+        member.send(chat("c1", "Xin chào!"));
 
-        assertThat(code(client.awaitType("ERROR"))).isEqualTo("NOT_SUPPORTED");
+        JsonNode ack = member.awaitType("COMMAND_ACK");
+        JsonNode toSender = member.awaitType("CHAT_MESSAGE");
+        JsonNode toHost = host.awaitType("CHAT_MESSAGE");
+        assertThat(ack.path("requestId").stringValue()).isEqualTo("c1");
+        assertThat(ack.path("payload").path("messageId").longValue()).isEqualTo(toSender.path("payload").path("id").longValue());
+        assertThat(toHost.path("roomId").stringValue()).isEqualTo(room.roomId().toString());
+        assertThat(toHost.path("payload").path("senderUserId").stringValue()).isEqualTo(room.member().toString());
+        assertThat(toHost.path("payload").path("senderDisplayName").stringValue()).isEqualTo("Lan");
+        assertThat(toHost.path("payload").path("content").stringValue()).isEqualTo("Xin chào!");
+        assertThat(toHost.path("payload").path("createdAt").stringValue()).isNotBlank();
+        assertThat(jdbc.sql("SELECT count(*) FROM room_chat_messages WHERE room_id = :id").param("id", room.roomId()).query(Integer.class).single())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void aBadMessageGetsAnErrorAndTheSocketStaysOpen() throws Exception {
+        Setup room = roomWithAHostAndAMember();
+        WsTestClient host = connectedAs(room, "host-token");
+        WsTestClient member = connectedAs(room, "member-token");
+
+        member.send(chat("c1", "   "));
+        JsonNode error = member.awaitType("ERROR");
+        member.send("{\"type\":\"CHAT_SEND\",\"requestId\":\"c2\",\"payload\":{}}");
+        JsonNode missing = member.awaitType("ERROR");
+        member.send("{\"type\":\"CHAT_SEND\",\"requestId\":\"c3\",\"payload\":{\"content\":42}}");
+        JsonNode notText = member.awaitType("ERROR");
+
+        assertThat(code(error)).isEqualTo("VALIDATION_ERROR");
+        assertThat(error.path("requestId").stringValue()).isEqualTo("c1");
+        assertThat(code(missing)).isEqualTo("VALIDATION_ERROR");
+        assertThat(code(notText)).isEqualTo("VALIDATION_ERROR");
+        assertThat(host.receivesType("CHAT_MESSAGE", Duration.ofMillis(300))).isFalse();
+        member.send("{\"type\":\"STATE_REQUEST\",\"requestId\":\"s1\",\"payload\":{}}");
+        assertThat(member.awaitType("ROOM_SNAPSHOT").path("requestId").stringValue()).isEqualTo("s1");
+    }
+
+    @Test
+    void aMessageDoesNotReachAnotherRoom() throws Exception {
+        Setup room = roomWithAHostAndAMember();
+        WsTestClient member = connectedAs(room, "member-token");
+        UUID otherHost = fixtures.user("Ana");
+        UUID otherRoom = fixtures.room("PRIVATE", otherHost).insert();
+        fixtures.member(otherRoom, otherHost, "DISCONNECTED", "5 minutes");
+        tokenFor("other-token", otherHost, Duration.ofMinutes(30));
+        WsTestClient outsider = connect(otherRoom);
+        outsider.auth("other-token", "a1");
+        outsider.awaitType("ROOM_SNAPSHOT");
+
+        member.send(chat("c1", "private talk"));
+
+        member.awaitType("CHAT_MESSAGE");
+        assertThat(outsider.receivesType("CHAT_MESSAGE", Duration.ofMillis(300))).isFalse();
+    }
+
+    @Test
+    void aRoomThatEndedRefusesAMessageAndClosesTheSocket() throws Exception {
+        Setup room = roomWithAHostAndAMember();
+        WsTestClient member = connectedAs(room, "member-token");
+        jdbc.sql("UPDATE watch_rooms SET status = 'ENDED', ended_at = now(), end_reason = 'HOST_ENDED' WHERE id = :id").param("id", room.roomId()).update();
+
+        member.send(chat("c1", "hi"));
+
+        assertThat(code(member.awaitType("ERROR"))).isEqualTo("ROOM_ENDED");
+        member.awaitClose();
     }
 
     // ---- the playback ----
@@ -590,7 +660,12 @@ class RoomSocketTests {
         WsTestClient host = connectedAs(room, "short-token");
         Thread.sleep(1_200);
 
-        host.send(command("c1", "PLAY", 3, ""));
+        // The watchdog may already have told the client and closed the socket, so a send that finds it closed is no failure.
+        try {
+            host.send(command("c1", "PLAY", 3, ""));
+        } catch (IllegalStateException alreadyClosed) {
+            // fine: the ERROR below is the watchdog's
+        }
 
         // Either the command itself or the watchdog notices first; either way the answer is the same and nothing changed.
         assertThat(code(host.awaitType("ERROR"))).isEqualTo("TOKEN_EXPIRED");

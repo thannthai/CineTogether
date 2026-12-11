@@ -44,6 +44,10 @@ public sealed interface RoomEvent {
     record PlaybackUpdated(UUID roomId, PlaybackState state) implements RoomEvent {
     }
 
+    /** A chat message was accepted and stored: everyone connected to the room reads it. */
+    record ChatPosted(UUID roomId, ChatMessage message) implements RoomEvent {
+    }
+
     /** The room is over: every connection to it is told and closed. */
     record RoomEnded(UUID roomId, EndReason reason) implements RoomEvent {
     }

@@ -69,6 +69,8 @@ class RoomAccessRulesTests {
             "POST,   /api/v1/rooms",
             "POST,   /api/v1/rooms/join",
             "GET,    /api/v1/rooms/" + ROOM,
+            "GET,    /api/v1/rooms/" + ROOM + "/messages",
+            "POST,   /api/v1/rooms/" + ROOM + "/messages",
             "POST,   /api/v1/rooms/" + ROOM + "/leave",
             "POST,   /api/v1/rooms/" + ROOM + "/transfer-host",
             "POST,   /api/v1/rooms/" + ROOM + "/members/" + MEMBERSHIP + "/kick",
@@ -88,6 +90,7 @@ class RoomAccessRulesTests {
     @CsvSource({
             "POST,   /api/v1/rooms/join",
             "GET,    /api/v1/rooms/" + ROOM,
+            "GET,    /api/v1/rooms/" + ROOM + "/messages",
             "POST,   /api/v1/rooms/" + ROOM + "/leave",
             "POST,   /api/v1/rooms/" + ROOM + "/end"
     })
@@ -104,6 +107,7 @@ class RoomAccessRulesTests {
             "POST|/api/v1/rooms/join|{\"inviteCode\":\"nope\"}|404",
             "POST|/api/v1/rooms/join|{}|400",
             "GET|/api/v1/rooms/" + ROOM + "||404",
+            "GET|/api/v1/rooms/" + ROOM + "/messages||404",
             "POST|/api/v1/rooms/" + ROOM + "/leave||404",
             "POST|/api/v1/rooms/" + ROOM + "/transfer-host|{\"targetMembershipId\":\"" + MEMBERSHIP + "\"}|404",
             "POST|/api/v1/rooms/" + ROOM + "/members/" + MEMBERSHIP + "/kick||404",

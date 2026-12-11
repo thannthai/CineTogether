@@ -21,8 +21,11 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.thanh.cinetogether.watchparty.application.AttachedConnection;
+import com.thanh.cinetogether.watchparty.application.ChatMessage;
+import com.thanh.cinetogether.watchparty.application.RoomChat;
 import com.thanh.cinetogether.watchparty.application.RoomSnapshot;
 import com.thanh.cinetogether.watchparty.application.Rooms;
+import com.thanh.cinetogether.watchparty.domain.chat.InvalidChatMessageException;
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidPlaybackCommandException;
 import com.thanh.cinetogether.watchparty.domain.playback.InvalidSelectionException;
 import com.thanh.cinetogether.watchparty.domain.playback.MovieSelection;
@@ -56,6 +59,7 @@ class RoomSocketHandler extends TextWebSocketHandler {
     private static final Duration FALLBACK_TOKEN_LIFE = Duration.ofHours(1);
 
     private final Rooms rooms;
+    private final RoomChat chat;
     private final RoomConnections connections;
     private final SocketMessenger messenger;
     private final JwtDecoder jwtDecoder;
@@ -64,9 +68,10 @@ class RoomSocketHandler extends TextWebSocketHandler {
     private final Clock clock;
     private final FixedWindowRateLimiter messageLimiter;
 
-    RoomSocketHandler(Rooms rooms, RoomConnections connections, SocketMessenger messenger, JwtDecoder jwtDecoder, JsonMapper json,
+    RoomSocketHandler(Rooms rooms, RoomChat chat, RoomConnections connections, SocketMessenger messenger, JwtDecoder jwtDecoder, JsonMapper json,
                       WebSocketProperties properties, Clock clock) {
         this.rooms = rooms;
+        this.chat = chat;
         this.connections = connections;
         this.messenger = messenger;
         this.jwtDecoder = jwtDecoder;
@@ -190,8 +195,14 @@ class RoomSocketHandler extends TextWebSocketHandler {
                 PlaybackState state = rooms.playbackCommand(session.userId(), session.roomId(), session.connectionId(), command);
                 messenger.send(session, "COMMAND_ACK", inbound.requestId(), Map.of("version", state.version()));
             }
-            // Chat comes with phase 4 (plan 4.1).
-            case "CHAT_SEND" -> messenger.error(session, inbound.requestId(), "NOT_SUPPORTED", "Chat is not available yet.", null);
+            case "CHAT_SEND" -> {
+                JsonNode content = inbound.payload().path("content");
+                if (!content.isString()) {
+                    throw new BadMessageException("content is required and must be text.");
+                }
+                ChatMessage message = chat.send(session.userId(), session.roomId(), session.connectionId(), content.stringValue());
+                messenger.send(session, "COMMAND_ACK", inbound.requestId(), Map.of("messageId", message.id()));
+            }
             default -> messenger.error(session, inbound.requestId(), "UNKNOWN_MESSAGE_TYPE", "Unknown message type.", null);
         }
     }
@@ -297,6 +308,7 @@ class RoomSocketHandler extends TextWebSocketHandler {
                 currentVersion = stale.getCurrentVersion();
             }
             case InvalidPlaybackCommandException invalid -> code = "VALIDATION_ERROR";
+            case InvalidChatMessageException invalid -> code = "VALIDATION_ERROR";
             case InvalidSelectionException invalid -> code = "INVALID_SELECTION";
             case SelectionCheckUnavailableException unavailable -> code = "PROVIDER_UNAVAILABLE";
             // The member is no longer in the room, the room is over, or this connection was replaced: this socket has nothing left to do.
