@@ -17,6 +17,8 @@ import jakarta.servlet.http.HttpServletResponse;
 // checked on the deployed service (plan 6.3). The refusal is an exception, answered as 429 by WatchPartyExceptionHandler.
 class PublicRoomsRateLimitInterceptor implements HandlerInterceptor {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PublicRoomsRateLimitInterceptor.class);
+
     private final FixedWindowRateLimiter limiter;
     private final Clock clock;
 
@@ -31,6 +33,10 @@ class PublicRoomsRateLimitInterceptor implements HandlerInterceptor {
         if (HttpMethod.OPTIONS.matches(request.getMethod())) {
             return true;
         }
+        // TEMPORARY (plan 6.3a): which address the limit counts on the hosting platform. Remove after the check.
+        log.info("rate-limit client={} forwardedFor={} forwardedBy={} cf={} trueClient={}", request.getRemoteAddr(),
+                request.getHeader("X-Forwarded-For"), request.getHeader("X-Forwarded-By"), request.getHeader("CF-Connecting-IP"),
+                request.getHeader("True-Client-IP"));
         FixedWindowRateLimiter.Decision decision = limiter.check(request.getRemoteAddr(), Instant.now(clock));
         if (!decision.allowed()) {
             throw new RateLimitedException(decision.retryAfterSeconds());
