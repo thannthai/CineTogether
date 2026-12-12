@@ -59,7 +59,6 @@ dependencyManagement {
 }
 
 tasks.withType<Test> {
-    useJUnitPlatform()
     // Tests must not depend on a developer's backend/.env. The JWT decoder only reads this URL lazily, so a
     // placeholder is enough (no test contacts Supabase).
     environment("SUPABASE_URL", "https://test-project.invalid")
@@ -70,4 +69,30 @@ tasks.withType<Test> {
     // turns it on itself, or calls it directly.
     systemProperty("app.watch-party.sweeper.enabled", "false")
     systemProperty("app.watch-party.chat-cleanup.enabled", "false")
+}
+
+// The load tests (tag "load", package ...load) start a separate server process and many clients; they take minutes and print numbers
+// instead of a verdict, so the normal test task leaves them out and `./gradlew loadTest` runs them (docs/development/watch-party-plan.md 6.2).
+tasks.test {
+    useJUnitPlatform {
+        excludeTags("load")
+    }
+}
+
+tasks.register<Test>("loadTest") {
+    description = "Runs the load tests against a separate server process."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("load")
+    }
+    // The load tests are never "up to date": every run measures again.
+    outputs.upToDateWhen { false }
+    testLogging {
+        showStandardStreams = true
+        events("failed")
+    }
+    // Settings of the server under test and of the scenarios, passed on as -Dload.x=y (see the load package).
+    systemProperties(System.getProperties().filterKeys { it.toString().startsWith("load.") }.mapKeys { it.key.toString() })
 }
