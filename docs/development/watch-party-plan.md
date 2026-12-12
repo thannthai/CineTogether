@@ -292,7 +292,10 @@ Video không đi qua backend (trình duyệt tải HLS thẳng từ KKPhim), nê
       (chỉ tin header khi kết nối đến từ proxy nội bộ; `framework` tin mọi header nên bị giả mạo được); hai `X-Forwarded-For` khác nhau tính hai hạn mức; header giả đứng đầu không đổi được bucket. Phần kiểm trên bản
       deploy (hai mạng khác nhau, một bên 61 lần thì 429, header giả không né được): nếu proxy của Render nằm ngoài các dải nội bộ mặc định thì phải khai báo `server.tomcat.remoteip.internal-proxies`.
       **Xong phần code 2026-12-13:** `server.forward-headers-strategy: native`; `ClientAddressBehindProxyTests` (3, HTTP thật, RED rồi GREEN). Đột biến `framework` làm test "client không tự chọn tên" đỏ.
-      **Còn lại, cần bản deploy:** kiểm hai mạng và header giả.
+      **Kiểm trên Render 2026-12-13:** 65 lần gọi liên tiếp đều 200, không có 429. Log tạm cho thấy Render nằm sau **Cloudflare**: `client=` (địa chỉ kết nối) là địa chỉ Cloudflare đổi liên tục
+      (104.22.x, 162.158.x, 162.159.x, 172.68.x), còn `X-Forwarded-For` là một địa chỉ thật duy nhất; Tomcat không tin header vì địa chỉ Cloudflare không nằm trong dải riêng. **Sửa:** khai báo dải
+      Cloudflare (danh sách công bố, lấy 2026-12-13) cùng dải riêng mặc định trong `server.tomcat.remoteip.internal-proxies`; `ProxyTrustSettingsTests` (3, RED rồi GREEN) và regex được so với
+      206.060 địa chỉ, 0 sai lệch. Dòng log tạm đã gỡ. **Còn lại:** kiểm lại trên bản deploy (65 lần gọi phải có 429, 4G vẫn 200, header giả không né được); danh sách Cloudflare đổi hiếm khi, cần soát lại khi có thông báo.
 - [ ] 6.3 Deploy (bạn push; mình không tự push): kiểm `CORS_ALLOWED_ORIGINS` có địa chỉ Vercel (cũng là origin của WebSocket) và frontend dựng `wss://` từ `VITE_API_BASE_URL` đúng; đổi health check Render; kiểm `AUTH`
       bằng token Supabase thật (chưa từng kiểm), origin lạ bị từ chối ở `wss`, sweeper chạy vài phút không lỗi; giữ một phòng mở hơn 1 giờ để chắc việc gia hạn token (token sống 3600 giây, `AUTH` mới mỗi 5 phút) chạy với token thật.
       Giới hạn đã biết cần ghi vào tài liệu: khởi động mất khoảng 143 giây trên free plan và trong lúc đó không ai vào được; nhưng chỗ giữ 30 giây tính từ lúc recovery khi khởi động (đã đo ở 6.2d), nên
