@@ -2,9 +2,13 @@ package com.thanh.cinetogether.config;
 
 import java.net.URI;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,6 +18,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 /** Errors raised by the framework itself, which belong to no module. Module errors have their own handler. */
 @RestControllerAdvice
 class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ProblemDetail invalidParameter(MethodArgumentTypeMismatchException exception) {
@@ -53,6 +59,13 @@ class GlobalExceptionHandler {
         problem.setType(URI.create("about:blank"));
         problem.setProperty("code", "VALIDATION_ERROR");
         return problem;
+    }
+
+    // The database did not answer: see DatabaseUnavailable. Other data errors are bugs and stay 500.
+    @ExceptionHandler({ CannotCreateTransactionException.class, DataAccessResourceFailureException.class })
+    ProblemDetail databaseUnavailable(Exception exception) {
+        log.warn("The database is not available: {}", exception.toString());
+        return DatabaseUnavailable.problem();
     }
 
 }

@@ -46,7 +46,7 @@ class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // See the class Javadoc: re-enable CSRF if cookie-based authentication (for example a BFF) is added.
                 .csrf(csrf -> csrf.disable())
-                .addFilterAfter(new ProfileProvisioningFilter(profileProvisioner), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new ProfileProvisioningFilter(profileProvisioner, jsonMapper), BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, "/api/v1/catalog/home", "/api/v1/movies",
                                 "/api/v1/movies/*/*").permitAll()
@@ -59,6 +59,10 @@ class SecurityConfig {
                         // monitors usually probe with HEAD, so it is allowed next to GET.
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
+                        // Liveness says only that the process is alive, never whether the database answers: it is the check the platform
+                        // restarts the service by, and a restart does not cure a database that hiccups.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/liveness").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/actuator/health/liveness").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint(new ProblemJsonAuthenticationEntryPoint(jsonMapper))

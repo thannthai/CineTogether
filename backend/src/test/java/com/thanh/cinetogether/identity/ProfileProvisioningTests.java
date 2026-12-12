@@ -1,11 +1,12 @@
 package com.thanh.cinetogether.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
@@ -19,6 +20,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -99,14 +101,21 @@ class ProfileProvisioningTests {
         assertThat(profileCount()).isEqualTo(before);
     }
 
-    // Later steps assume the profile exists, so a failed upsert must stop the request, not be ignored.
+    // Later steps assume the profile exists, so a failed upsert must stop the request, not be ignored. The caller is told the service is
+    // unavailable (the filter runs before any controller, so the error handler of the controllers cannot do it), without the cause.
     @Test
-    void databaseFailureWhileCreatingProfileStopsTheRequest() {
+    void databaseFailureWhileCreatingProfileStopsTheRequestWithServiceUnavailable() throws Exception {
         tokenFor(UUID.randomUUID(), "minh@example.com", Map.of());
-        doThrow(new DataAccessResourceFailureException("database down")).when(userProfiles)
+        doThrow(new DataAccessResourceFailureException("database down at secret-host")).when(userProfiles)
                 .createIfAbsent(any(), any());
 
-        assertThatThrownBy(this::callApi).isInstanceOf(DataAccessResourceFailureException.class);
+        String body = mockMvc.perform(get("/api/v1/nothing-here").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("secret-host");
     }
 
     private void tokenFor(UUID userId, String email, Map<String, Object> userMetadata) {

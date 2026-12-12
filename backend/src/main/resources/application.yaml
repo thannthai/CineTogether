@@ -17,6 +17,13 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/cinetogether}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    # In milliseconds. The pool is small on the free plan (SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5). A caller that cannot get a connection
+    # gives up after 5 seconds instead of 30, so a database that hiccups does not hold every request thread. Connections are renewed every
+    # 5 minutes and tested every 2, before the pooler of the hosted database can cut them while they are idle.
+    hikari:
+      connection-timeout: 5000
+      max-lifetime: 300000
+      keepalive-time: 120000
 
   jpa:
     hibernate:
@@ -76,6 +83,10 @@ app:
 # The hosting platform sets PORT; 8080 is the local default.
 server:
   port: ${PORT:8080}
+  # Behind the platform's proxy the connection comes from the proxy; the client is named in X-Forwarded-For. "native" lets the web server read
+  # that header, and only from a proxy it trusts (the private network); "framework" would believe any caller, who could then choose the
+  # address the rate limit counts. If the platform's proxy is outside the private ranges, set server.tomcat.remoteip.internal-proxies.
+  forward-headers-strategy: native
 
 management:
   endpoints:
@@ -85,3 +96,6 @@ management:
   endpoint:
     health:
       show-details: never
+      # Adds /actuator/health/liveness (and readiness), which do not look at the database.
+      probes:
+        enabled: true
