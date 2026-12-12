@@ -2,9 +2,12 @@
 
 ## Current Phase
 
-Watch Alone is feature complete (2026-11-27) and deployed (2026-11-28, see "Deployment and polish"); the next phase is
-Watch Party Room Management. The Authentication and
-Movie Catalog & Watch Alone milestone boxes stay unchecked until the manual checks under "Still to check" are done.
+Watch Party. The backend (rooms, public rooms, WebSocket and synchronized playback, chat, sweeper, the pause rule) and the frontend wired to it (phases 1 to 5 of
+`watch-party-plan.md`) are implemented and tested; the checks that need two real people in one room are still to be done by hand, so the Watch Party milestone
+boxes below stay unchecked. Phase 6 is under way (2026-12-13, plan in `watch-party-plan.md`): the multi-client tests, the load tests and the code of 6.3a and 6.3b are done; what is left needs the user (the two-person checks, deploy, the Render health check setting, acceptance on the deployed site). Then phase 7
+(camera and microphone, a scope change that needs the user's approval first: until then `requirements.md` §7 and `CLAUDE.md` keep them out of scope and the room screen hides them).
+Watch Alone is feature complete (2026-11-27) and deployed (2026-11-28, see "Deployment and polish"); the Authentication and Movie Catalog & Watch Alone milestone boxes stay
+unchecked until the manual checks under "Still to check" are done.
 
 ## Milestones
 
@@ -402,6 +405,21 @@ orientations, 1366, 1920 and 2560 wide, and a 320 px phone; fixed: the player bu
 Safari, the on-screen keyboard, a TV remote, and a layout made for very large screens (the sizes are fixed in pixels). Still not checked by hand: two real people in one room for transfer, kick, a replaced session, losing the
 network, and a room that expires.
 
+Phase 6, first part (2026-12-13; backend `./gradlew test` 830 pass; `./gradlew loadTest` has its own results, see `setup.md`): the decisions were to keep Render, Vercel and Supabase,
+and to use neither k6 nor Playwright (the load tests are Java, the picture is checked by hand). **6.1** `WatchPartyJourneyTests` (4): create, join by id and by invitation code, connect, play and seek,
+a viewer refused, chat and its history, kick, Host leaves and the connected member takes over, end; the Host's connection lost (the room pauses, the Host returns and plays again), a member
+reconnecting within the reservation, a second device; stable 10 of 10, and three deliberate bugs turned it red. **6.2** a load environment in `src/test/.../load` (the real application as its own process
+with a 384 MB heap, 2 processors and a pool of 5, a PostgreSQL container, tokens made by a test-only decoder) with five measurements: 300 people for the last seat (one winner, no 5xx; the room lock removed
+turns it red), 10 up to 160 rooms of six (960 sockets: no failure, no lost message, update to a viewer p95 under 21 ms, max 80 ms; no breaking point on this machine), a member who stops reading (dropped
+after 25 s, nobody else delayed), the server killed with 30 rooms playing (all 180 sockets back in 3.7 s after it was healthy, nobody lost a seat, every room paused), and a slow or silent movie provider
+(the database pool is not used up) and a frozen database. **6.3b** (code) `/actuator/health/liveness` is public and does not look at the database, and Hikari fails after 5 seconds (it was 30) and renews
+connections every 5 minutes; with the database frozen 45 s the liveness check answers 200 and requests fail after 5.1 s. **6.3a** (code) `server.forward-headers-strategy: native`, so the rate limit
+counts the client named by the proxy and a spoofed header does not help (`ClientAddressBehindProxyTests`; `framework` turned it red). Findings: with the database gone for more than 5 s a request used to end as
+500; with the user's approval it is now 503 `SERVICE_UNAVAILABLE` (`api.md` §1.2; the error happened inside `ProfileProvisioningFilter`, before any controller, so the filter answers it itself; tests
+`DatabaseUnavailableErrorTests` and `ProfileProvisioningTests`; measured again with the database frozen: 20 of 20 requests answered 503 after 5 s); the numbers are an upper bound, since Render's real CPU share is far smaller than this machine's.
+Still to do by the user: the Render health check setting (`/actuator/health/liveness`), push and deploy, 6.3a on the deployed site (two networks, a forged header; if Render's proxy is outside the private
+ranges set `server.tomcat.remoteip.internal-proxies`), `AUTH` with a real token, a room kept open longer than an hour (token renewal), the two-person checks (6.2g) and 6.4.
+
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
 show; the theme cover cards pick a recently updated movie of this year, not the best known one.
@@ -445,7 +463,7 @@ After Watch Party (decided 2026-11-28; none of these is started):
 
 ## Blockers
 
-- Production restarts when the database hiccups (seen 2026-12-01, to fix after Watch Party): Render's HTTP health check on
+- Production restarts when the database hiccups (seen 2026-12-01; the code fix is done on 2026-12-13, see Phase 6 above; the Render health check setting still has to be changed by hand to `/actuator/health/liveness` after the next deploy): Render's HTTP health check on
   `/actuator/health` timed out (5 seconds) because that endpoint checks the database, and Hikari had lost its connections
   (`This connection has been closed`, then `Connect timed out` to the Supabase pooler), so each check waited 15 to 30 seconds
   and Render restarted the instance (startup alone takes about 143 seconds on the free plan). Planned fix, test first: point

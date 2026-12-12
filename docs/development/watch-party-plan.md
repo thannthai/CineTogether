@@ -248,17 +248,58 @@ Làm liền cả giai đoạn ngày 2026-12-11, theo hướng đã chốt: giữ
   rồi nối lại, hết hạn phòng, lớp phủ khi trình duyệt chặn tự phát, giao diện điện thoại và máy tính bảng, Safari. Các mục này cần hai tài khoản và hai cửa sổ.
 
 ### Giai đoạn 6 — Integration Testing & Deployment [milestone 8]
-- [ ] 6.1 Test tích hợp nhiều client (Testcontainers + WebSocket thật): tạo → vào → đồng bộ → chat → kick → Host rời → kết thúc.
-- [ ] 6.2 Kiểm tải nhẹ phòng 6 người; kiểm thời gian chờ (ngưỡng drift, ping/idle) và chốt giá trị.
-- [ ] 6.3a Kiểm rate limit của phòng công khai trên bản deploy: hai client khác nhau không dùng chung một hạn mức (cần tin địa chỉ chuyển tiếp đúng cách, `server.forward-headers-strategy`),
-      và một header `X-Forwarded-For` giả không né được giới hạn. Chưa làm được ở máy local.
-- [ ] 6.3 Deploy: Render hỗ trợ WebSocket (`wss`), cấu hình origin cho miền Vercel, kiểm instance ngủ/đánh thức
-      (UptimeRobot giữ thức), biến môi trường mới.
-- [ ] 6.3b Sửa lỗi Render khởi động lại khi database chập chờn (ghi trong `progress.md`, mục Blockers): health check chỉ kiểm tra
-      liveness (`/actuator/health/liveness`), Hikari `max-lifetime`, `keepalive-time`, `connection-timeout`; đổi đường health check
-      trong cài đặt Render bằng tay. Viết test trước (`HealthEndpointAccessTests`). Làm sau khi xong Watch Party.
-- [ ] 6.4 Đối chiếu từng mục "MVP Acceptance Criteria" (`requirements.md` §6) bằng tay trên bản deploy.
-- [ ] 6.5 Cập nhật toàn bộ tài liệu (`api.md`, `watch-party.md` nếu thực tế khác thiết kế), `setup.md`, `progress.md`.
+Chốt ngày 2026-12-13: giữ Render, Vercel và Supabase (không chuyển Cloudflare); **không dùng k6 hay Playwright** (test tải viết bằng Java, dùng lại `WsTestClient`, `JwtDecoder` giả và
+Testcontainers; kiểm hình ảnh bằng tay); chỉ làm nhóm "nên làm" của kiểm tải. Thứ tự: 6.0 → 6.1 → 6.2 → kiểm tay hai người ở local (6.2g) → 6.3b → 6.3a (code) → 6.3 deploy và kiểm 6.3a → 6.4 → 6.5.
+Video không đi qua backend (trình duyệt tải HLS thẳng từ KKPhim), nên kiểm tải chỉ đo REST và WebSocket; độ trễ cảm nhận được đo bằng hai trình duyệt thật ở 6.4.
+- [ ] 6.0 Dọn nền: commit 4 file tài liệu đang treo (khi bạn nói "commit đi"), mốc xanh ban đầu (`./gradlew test`, `npm run lint && npm test && npm run build`).
+- [x] 6.1 Test tích hợp nhiều client (Testcontainers + WebSocket thật, `JwtDecoder` giả): một hành trình tạo → vào → đồng bộ → chat → kick → Host rời → kết thúc (3 client), cộng các kịch bản phụ
+      (Host mất kết nối giữa lúc phát thì phòng PAUSE; nối lại trong 30 giây giữ chỗ; phiên bị thay thế). Kiểm tra đột biến 2 đến 3 điểm; chạy lặp 10 lần không chập chờn.
+      **Xong 2026-12-13:** `WatchPartyJourneyTests` (4 test), 10/10 lần xanh; ba đột biến (bỏ kiểm tra Host của lệnh, bỏ pause khi Host rớt, kick không đóng socket) đều làm test đỏ.
+- [x] 6.2 Kiểm tải (Java, tag riêng, task `loadTest`, không chạy trong `./gradlew test`; backend chạy trong Docker với giới hạn tài nguyên giống Render; số đo ghi dạng "ở máy giới hạn như Render, N phòng, p95 X ms").
+      "Không sập" nghĩa là: tiến trình sống, bộ nhớ không tăng mãi, lỗi chỉ ở dạng có kiểm soát (409, 429, 503, không 500), health trả lời trong tải và mọi thứ về bình thường sau tải.
+  - [x] 6.2a Tranh slot qua HTTP đầy đủ: 50 người vào một phòng còn 1 chỗ (đúng 1 thắng, 49 nhận 409 `ROOM_FULL`, không 500, không dòng trùng), phòng còn 3 chỗ, một người vào lặp cùng lúc,
+        vào đua với kick và `end`; quan sát pool Hikari 5 kết nối cạn thì ra lỗi gì (cần là 503 gọn) và có hồi phục không; cân nhắc `lock_timeout`.
+        **Kết quả:** 50 người cho 1 chỗ: 1 thắng, 49 nhận 409; 3 chỗ: 3 thắng; một người bấm 30 lần: 1 dòng; vào đua với `end`: chỉ 200, 409, 410; 300 người cho 1 chỗ: 1 thắng, 299 nhận 409, chậm nhất 0,75 s,
+        pool không cạn đến mức lỗi. Bỏ `@Lock` thì test đỏ (có 500 và vào quá số chỗ). `JoinContentionLoadTest`.
+  - [x] 6.2b Nhiều phòng ổn định: tăng dần 10, 20, 40, 80 phòng × 6 socket, Host gửi lệnh vài giây một lần, có chat; đo độ trễ lệnh→broadcast (p50, p95, p99), tỉ lệ lỗi, CPU, heap, Hikari, số luồng; tìm điểm gãy.
+        **Kết quả** (máy local, server 384 MB và 2 bộ xử lý, pool 5; `ManyRoomsLoadTest`): 10, 20, 40, 80 và 160 phòng (960 socket) đều không lỗi, không mất tin, không rớt socket;
+        độ trễ lệnh đến người xem p95 từ 10 đến 21 ms, tối đa 80 ms; CPU trung bình 9 đến 14%, heap tối đa 296 MB trên 384 MB ở 160 phòng; pool Hikari kín (5 hoạt động, 34 đang chờ) từ 80 phòng
+        mà độ trễ vẫn thấp. **Chưa có điểm gãy**: giới hạn thấy trước là bộ nhớ (heap) và CPU thật của Render (khoảng 0,1 CPU, chưa đo được ở local), nên số này là cận trên.
+  - [x] 6.2c Người xem chậm: một socket không đọc tin; đo độ trễ của người khác trong cùng phòng và ở phòng khác (tin phát đồng bộ trong luồng gọi, chờ tới 5 giây).
+        **Kết quả** (`SlowConsumerLoadTest`, socket tự viết không đọc, 4 người chat 5 tin/giây): server tự bỏ socket chậm sau 25 s; độ trễ của người khác trong phòng đó tối đa 27 ms, của hai phòng
+        khác tối đa 25 ms, không mất tin nào. Giới hạn đã biết "chờ tới 5 giây" không gây ảnh hưởng đo được.
+  - [x] 6.2d Bão nối lại: mọi client nối lại cùng lúc (sau restart hoặc rớt mạng); đo thời gian phục hồi và tải lên database lúc `AUTH` + `attach`.
+        **Kết quả** (`ReconnectStormLoadTest`: 30 phòng đang phát, server bị kill rồi khởi động lại, client nối lại bằng backoff như frontend): 180 trên 180 socket quay lại trong 3,7 s sau khi
+        server khoẻ (p50 2,3 s), không ai mất chỗ, Host giữ nguyên, cả 30 phòng được tự PAUSE bởi `StartupRecovery`. Chỗ giữ 30 giây tính từ lúc recovery khi khởi động nên một lần deploy
+        không làm thành viên hết hạn nếu client nối lại trong 15 giây (backoff tối đa) sau khi server lên.
+  - [x] 6.2e Provider chậm khi tạo phòng hoặc đổi phim: chứng minh pool database không bị chiếm (provider gọi ngoài transaction). Cộng độ bền khi hỏng hoá: database chết giữa lúc socket đang nối (lệnh trả
+        `INTERNAL_ERROR`, server sống, tự dùng lại được) và restart backend khi client đang nối (`StartupRecovery`, client nối lại).
+        **Kết quả** (`ResilienceLoadTest`): provider chậm 3 s với 40 phòng cùng tạo: 40 lần 201, một câu hỏi cần database vẫn trả lời chậm nhất 19 ms và pool không bị chiếm (provider gọi ngoài transaction);
+        provider quá hạn: 40 lần 503, không 500. Database đóng băng 12 s: `/actuator/health` không trả lời (là cơ chế làm Render restart), các câu hỏi chờ 10 s rồi 200, hồi phục sau 0,2 s. Đóng băng 45 s
+        (trước 6.3b): 20 request chờ 30 s rồi **500**, Host nhận `INTERNAL_ERROR`, server không sập. Sau 6.3b: liveness vẫn 200, request thất bại sau 5,1 s. Lỗi hết kết nối từng ra 500; **đã sửa 2026-12-13 (bạn duyệt)**: 503 `SERVICE_UNAVAILABLE` (`DatabaseUnavailable`, `GlobalExceptionHandler`, và `ProfileProvisioningFilter` vì lỗi xảy ra trong filter, trước controller); đo lại: 20 trên 20 request trả 503 sau 5 s.
+  - [x] 6.2f Chốt giá trị: `ping-interval`, `idle-timeout`, `sweeper`, `max-messages` (ghi vào `application.yaml` hoặc ghi "giữ nguyên vì đã đo"). Ngưỡng drift chỉ chốt được với hai trình duyệt thật (6.4).
+        **Chốt:** giữ nguyên `ping-interval 20s`, `idle-timeout 60s`, `sweeper 5s`, `max-messages 60` (kết quả trên không cho thấy lý do đổi); chỉ 6.3b đổi cấu hình Hikari.
+  - Làm nếu còn thời gian (chưa nằm trong phạm vi): danh sách công khai với 5.000 phòng, sweeper với vài trăm phòng, chạy dài 30 đến 60 phút, chat dồn dập.
+- [ ] 6.2g Kiểm tay hai người ở local (trước khi deploy, rẻ hơn sửa sau): người xem bị khoá điều khiển, đồng bộ giữa hai trình duyệt (`debug-room-sync`), chuyển Host, kick và thông báo, phiên bị thay thế, tắt rồi
+      bật mạng, pause khi Host mất kết nối, lớp phủ autoplay bị chặn, video đứng 4 giây, phòng hết hạn (dùng giá trị cấu hình ngắn tạm thời, không commit). Cần hai tài khoản của bạn; mình không tạo tài khoản hay nhập mật khẩu.
+- [x] 6.3b Sửa Render khởi động lại khi database chập chờn (ghi trong `progress.md`, mục Blockers), **làm trước 6.3**: test trước (`HealthEndpointAccessTests`: liveness công khai cho GET và HEAD, vẫn `UP` khi database hỏng,
+      actuator khác vẫn cần token), rồi `/actuator/health/liveness`, Hikari `connection-timeout` ngắn, `max-lifetime`, `keepalive-time`; kiểm tay bằng cách dừng PostgreSQL local; đổi đường health check trong cài đặt Render bằng tay.
+      UptimeRobot giữ ở `/actuator/health` (giữ Supabase free luôn có hoạt động).
+      **Xong phần code 2026-12-13:** `LivenessEndpointTests` (4, RED rồi GREEN), `DatabasePoolSettingsTests` (2): `management.endpoint.health.probes.enabled`, liveness mở cho GET và HEAD trong `SecurityConfig`
+      (readiness và đường con khác vẫn cần token), Hikari `connection-timeout` 5000, `max-lifetime` 300000, `keepalive-time` 120000. Đo lại: đóng băng 45 s thì liveness 200 và request lỗi sau 5,1 s thay vì 30 s.
+      **Còn lại, bạn làm tay:** đổi health check của Render sang `/actuator/health/liveness` sau khi bản này được deploy.
+- [x] 6.3a (code) Rate limit của phòng công khai sau proxy của Render. Phần code (test trước, HTTP thật trên cổng ngẫu nhiên, vì `RemoteIpValve` không chạy trong MockMvc): `server.forward-headers-strategy: native`
+      (chỉ tin header khi kết nối đến từ proxy nội bộ; `framework` tin mọi header nên bị giả mạo được); hai `X-Forwarded-For` khác nhau tính hai hạn mức; header giả đứng đầu không đổi được bucket. Phần kiểm trên bản
+      deploy (hai mạng khác nhau, một bên 61 lần thì 429, header giả không né được): nếu proxy của Render nằm ngoài các dải nội bộ mặc định thì phải khai báo `server.tomcat.remoteip.internal-proxies`.
+      **Xong phần code 2026-12-13:** `server.forward-headers-strategy: native`; `ClientAddressBehindProxyTests` (3, HTTP thật, RED rồi GREEN). Đột biến `framework` làm test "client không tự chọn tên" đỏ.
+      **Còn lại, cần bản deploy:** kiểm hai mạng và header giả.
+- [ ] 6.3 Deploy (bạn push; mình không tự push): kiểm `CORS_ALLOWED_ORIGINS` có địa chỉ Vercel (cũng là origin của WebSocket) và frontend dựng `wss://` từ `VITE_API_BASE_URL` đúng; đổi health check Render; kiểm `AUTH`
+      bằng token Supabase thật (chưa từng kiểm), origin lạ bị từ chối ở `wss`, sweeper chạy vài phút không lỗi; giữ một phòng mở hơn 1 giờ để chắc việc gia hạn token (token sống 3600 giây, `AUTH` mới mỗi 5 phút) chạy với token thật.
+      Giới hạn đã biết cần ghi vào tài liệu: khởi động mất khoảng 143 giây trên free plan và trong lúc đó không ai vào được; nhưng chỗ giữ 30 giây tính từ lúc recovery khi khởi động (đã đo ở 6.2d), nên
+      thành viên quay lại được nếu client nối lại trong 15 giây sau khi server lên. Cần kiểm lại trên Render thật (client nối lại bằng backoff tối đa 15 giây).
+- [ ] 6.4 Đối chiếu từng mục "MVP Acceptance Criteria" (`requirements.md` §6) bằng tay trên bản deploy (mình chạy phần tự động bằng `curl` và Chrome, bạn làm phần cần hai người), cộng điện thoại và máy tính bảng thật,
+      Safari, bàn phím ảo; chốt ngưỡng drift bằng hai trình duyệt thật. Ghi từng kết quả vào `progress.md`; chỉ tích milestone khi mục đó đã kiểm thật.
+- [ ] 6.5 Cập nhật toàn bộ tài liệu (`api.md`, `watch-party.md` nếu thực tế khác thiết kế), `setup.md`, `progress.md`, tích các mục phase 6 ở file này; tài liệu học `docs/learning/` cho phase 3 và 4 và bộ câu hỏi phỏng vấn thử.
 
 ### Giai đoạn 7 — Camera & micro (WebRTC) [thay đổi phạm vi, làm sau khi lõi chạy ổn]
 - [ ] 7.0 Chốt phạm vi và sửa tài liệu: `requirements.md` §7 (bỏ khỏi "ngoài MVP"), thêm FR mới, `api.md` §3 (tin nhắn tín hiệu),

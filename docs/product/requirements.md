@@ -326,7 +326,7 @@ Unauthorized users and removed participants cannot perform protected room operat
 
 | Area                     | Open Decision                                                                     |
 |--------------------------|-----------------------------------------------------------------------------------|
-| Playback Synchronization | Final drift tolerance, correction algorithm, and handling of persistent buffering |
+| Playback Synchronization | Settled in `docs/design/watch-party.md` §6.3: a drift tolerance of 1 s, correction by seeking, and a rescue for a video stuck buffering. Tune with real use |
 | Movie Provider           | Validate playback compatibility and legal content usage rights for production     |
 | Authentication           | Verify the Supabase project's signing-key/JWKS configuration                      |
 

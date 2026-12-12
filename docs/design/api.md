@@ -118,6 +118,7 @@ Core error codes:
 - `STALE_PLAYBACK_VERSION`
 - `MOVIE_NOT_FOUND`
 - `PROVIDER_UNAVAILABLE`
+- `SERVICE_UNAVAILABLE` (`503`: the database did not answer in time; the cause is never sent; added 2026-12-13)
 - `RATE_LIMITED`
 - `AUTH_FAILED` (WebSocket `AUTH` rejected)
 - `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `INTERNAL_ERROR` (WebSocket only, see §3.4; added 2026-12-11)
@@ -127,7 +128,7 @@ The frontend maps error codes to user-facing Vietnamese messages.
 A `401` always has the same body, whatever the reason (missing, malformed, expired, or wrongly signed token), so it does
 not reveal why a token was rejected. The reason is in the standard `WWW-Authenticate: Bearer error="invalid_token"`
 header. Implemented so far: `UNAUTHENTICATED`, `VALIDATION_ERROR`, `MOVIE_NOT_FOUND`, `PROVIDER_UNAVAILABLE`, `INVALID_SELECTION`,
-`INVALID_INVITE`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_ENDED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY` and `INVALID_TARGET`. Not implemented
+`INVALID_INVITE`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_ENDED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY`, `INVALID_TARGET` and `SERVICE_UNAVAILABLE`. Not implemented
 yet: `MEMBER_REMOVED` and the generic `FORBIDDEN`, which is used only if no more specific code applies. The WebSocket also uses
 `STALE_PLAYBACK_VERSION`, `AUTH_FAILED` and `RATE_LIMITED` (see §3.4).
 
@@ -1226,14 +1227,11 @@ After login the frontend returns the user to the previewed room. From the Join s
 
 ## 5. Open Contract Decisions
 
-The following details remain to be finalized before implementing the affected behavior:
+No contract decision is open for the MVP. The movie provider identifiers are validated through the catalog (`MovieSelectionCheck`), and the heartbeat
+intervals, close codes and rate limits of the WebSocket are settled in §3.5.
 
-| Area                | Decision                                                   |
-|---------------------|------------------------------------------------------------|
-| Movie provider      | Validate movie, episode, and playback-source identifiers   |
-| WebSocket operation | Finalize heartbeat intervals, close codes, and rate limits |
-
-These decisions do not currently require additional endpoints or database entities.
+Camera and microphone signalling (WebRTC) is not part of this contract yet. It is planned as the last phase and needs an approved scope change first
+(see `docs/development/watch-party-plan.md`, phase 7); it will be added to §3 when that phase starts.
 
 ## 6. Related Documents
 

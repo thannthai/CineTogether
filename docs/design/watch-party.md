@@ -370,7 +370,15 @@ The client periodically compares its local player position with the expected pos
 For the MVP, drift correction uses a simple threshold-based approach. Continuous playback-speed adjustment is not
 required.
 
-Exact thresholds and checking intervals will be determined through testing.
+Values settled by testing with two real browsers (2026-12), kept in one place in the client (`syncMath.ts`) so they are easy to tune:
+
+- The client looks at its video once a second and compares it with the expected position, counted on the server's clock (the offset between the
+  two clocks is estimated from `serverTime` and the round trip of the request that asked for the snapshot).
+- Drift tolerance: 1 s. For 4 s after a new command, after joining, or after the click a browser asked for, the tolerance is 0.4 s, because a video needs a
+  second or two to start and the room has moved on meanwhile.
+- A video that is buffering is not moved, unless it has waited for data for 4 s: it is then stuck, and moving it to the room's position makes the player load again.
+- While the browser waits for a click (blocked autoplay) nothing is moved; the click moves the video once, then plays. If the browser refuses to play with sound, the
+  video plays without sound and a button gives the sound back (it is not saved as the viewer's own volume choice).
 
 ### 6.4. Ordering & Recovery
 
@@ -486,7 +494,7 @@ The following details will be finalized during Database, API, or implementation 
 | Topic              | Remaining Decision                                 |
 |--------------------|----------------------------------------------------|
 | Timeout Processing | Sweeper runs every 5 seconds (`app.watch-party.sweeper.interval`); heartbeat/idle values are in api.md §3.5 |
-| Playback Timing    | Clock offset estimation and drift thresholds       |
+| Playback Timing    | Settled (see §6.3): clock offset from `serverTime`, drift tolerance 1 s |
 
 These decisions should be resolved before implementing the affected functionality, without blocking unrelated
 development.

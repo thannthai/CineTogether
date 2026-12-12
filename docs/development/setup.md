@@ -315,6 +315,8 @@ clean copy of the repository with no `.env` (the Gradle test task supplies a pla
 depend on a developer's `.env`); the clean-copy run was not repeated for the later suites. The default `contextLoads()` test
 was removed: every full-application test already needs the same context.
 
+Verified 2026-12-13: 830 tests pass (`./gradlew test`; the load tests below are left out of it).
+
 Run one class with `./gradlew test --tests 'com.thanh.cinetogether.config.BearerOnlySecurityTests'`.
 `BearerOnlySecurityTests` uses `@WebMvcTest` (no database, no Docker) with a mocked `JwtDecoder`;
 `JwtValidationTests` uses `@WebMvcTest` with the real decoder, a local JWKS server, and tokens signed in the test;
@@ -371,3 +373,24 @@ node -e 'const w=new WebSocket("ws://localhost:8099/ws/rooms/'$ROOM'");w.onopen=
 
 A successful `AUTH` needs a real Supabase access token (and a room in which that user holds a seat); this has not been tried by hand, only by the tests with a fake `JwtDecoder`.
 
+## Load tests
+
+```bash
+cd backend && ./gradlew loadTest                                  # all of them, a few minutes
+./gradlew loadTest --tests '*JoinContentionLoadTest'             # one class
+./gradlew loadTest --tests '*ManyRoomsLoadTest' -Dload.rooms=10,20,40,80,160 -Dload.steady=30
+```
+
+Needs Docker (a PostgreSQL container) and nothing else: no `.env`, no Supabase account. The tests (tag `load`, package
+`com.thanh.cinetogether.load`, left out of `./gradlew test`) start the application as its own process (`LoadServer`, which accepts tokens
+made by `LoadServerConfig` instead of Supabase tokens, test sources only) with a 384 MB heap, 2 processors and a pool of 5 database
+connections, and drive it with real HTTP and WebSocket clients. Results are printed and appended to `backend/build/load-results/results.md`;
+the server's log is `backend/build/load-logs/server.log`. Settings: `-Dload.server.heap` (MB), `-Dload.server.cpus`, `-Dload.pool`,
+`-Dload.rooms`, `-Dload.steady` (seconds), `-Dload.slow.seconds`, `-Dload.storm.rooms`, `-Dload.freeze.seconds`.
+The numbers are relative: clients, server and database share one machine with no network between them.
+
+## Health checks
+
+`GET /actuator/health` checks the database; `GET /actuator/health/liveness` does not and only says the process is alive. Point the
+platform's health check (Render) at `/actuator/health/liveness`, and the uptime monitor at `/actuator/health`. Behind Render's proxy the
+client address comes from `X-Forwarded-For` (`server.forward-headers-strategy: native`); see the plan, step 6.3a.
