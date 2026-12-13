@@ -304,19 +304,24 @@ Video không đi qua backend (trình duyệt tải HLS thẳng từ KKPhim), nê
       Safari, bàn phím ảo; chốt ngưỡng drift bằng hai trình duyệt thật. Ghi từng kết quả vào `progress.md`; chỉ tích milestone khi mục đó đã kiểm thật.
 - [ ] 6.5 Cập nhật toàn bộ tài liệu (`api.md`, `watch-party.md` nếu thực tế khác thiết kế), `setup.md`, `progress.md`, tích các mục phase 6 ở file này; tài liệu học `docs/learning/` cho phase 3 và 4 và bộ câu hỏi phỏng vấn thử.
 
-### Giai đoạn 7 — Camera & micro (WebRTC) [thay đổi phạm vi, làm sau khi lõi chạy ổn]
-- [ ] 7.0 Chốt phạm vi và sửa tài liệu: `requirements.md` §7 (bỏ khỏi "ngoài MVP"), thêm FR mới, `api.md` §3 (tin nhắn tín hiệu),
-      `architecture.md`, `CLAUDE.md`. Hỏi bạn trước khi sửa.
-- [ ] 7.1 Chọn kiểu kết nối: **mesh** (mỗi người nối trực tiếp với từng người còn lại, tối đa 5 kết nối/người với phòng 6 người),
-      không dùng máy chủ media. Không thêm thư viện nếu API trình duyệt đủ dùng.
-- [ ] 7.2 Tín hiệu qua WebSocket sẵn có: các tin kiểu `RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE` gửi tới một thành viên cụ thể; backend
-      chỉ chuyển tiếp cho thành viên CONNECTED cùng phòng, kiểm quyền và kích thước, không giữ media.
-- [ ] 7.3 Trạng thái bật/tắt micro, camera: tạm thời (trong bộ nhớ, phát qua `ROOM_CHANGED` hoặc tin riêng), **không** lưu database.
-- [ ] 7.4 STUN công cộng; TURN cho mạng chặn P2P (cần chọn dịch vụ và quản lý khoá, không đưa khoá vào frontend dạng cố định).
-- [ ] 7.5 Frontend: `getUserMedia` (cần HTTPS, đã có), `useRoomMedia` hook, nối thẻ camera và các nút micro/camera của mock; xử lý từ chối quyền,
-      rời phòng/kick/thay thế phiên thì đóng kết nối, đổi thiết bị.
-- [ ] 7.6 Test: logic thuần (quy tắc ai nối với ai, trạng thái) bằng unit test; kiểm bằng tay hai đến ba trình duyệt, cả mạng khác nhau.
-- [ ] 7.7 Cập nhật `progress.md`, `setup.md`.
+### Giai đoạn 7 — Camera & micro (LiveKit SFU) [thay đổi phạm vi, đã được duyệt 2026-12-13]
+Quyết định (2026-12-13): dùng **LiveKit Cloud (SFU)**, không tự làm mesh WebRTC: mesh 6 người bắt mỗi người upload 5 luồng, phải tự lo TURN,
+signalling và glare; SFU nhận một luồng rồi phân phối, có TURN sẵn. Backend chỉ phân quyền (cấp token) và đuổi người khỏi cuộc gọi, không
+đụng media. Việc bạn đã làm: tạo project LiveKit (vùng EU Frankfurt), API key, ba biến `LIVEKIT_*` trong `backend/.env`.
+- [x] 7.0 Chốt phạm vi và sửa tài liệu: `requirements.md` (FR-MEDIA-01 đến 04, §2, §6, §7), `api.md` §2.3 I và mã `MEDIA_UNAVAILABLE`,
+      `architecture.md`, `CLAUDE.md`, `setup.md`, `backend/.env.example`. Thêm `livekit-server` (backend) và `livekit-client` (frontend).
+- [x] 7.1 Backend: `POST /rooms/{roomId}/media-token` (`RoomMedia`, chạy trong khung khoá phòng như snapshot; người giữ chỗ ngồi của phòng ACTIVE mới được
+      token); token do `LiveKitMediaProvider` ký tại chỗ (HS256, sống 2 phút, chỉ vào đúng một phòng, chỉ gửi `camera` và `microphone`, không gửi data).
+      Test: `LiveKitMediaProviderTests` (claim, chữ ký, hạn 2 phút, gọi quản trị với máy chủ giả), `RoomMediaTests`, `RoomMediaUnavailableTests`,
+      `RoomMediaEndpointTests`, hàng mới trong `RoomAccessRulesTests`. Test bắt được lỗi thật: SDK tính `ttl` bằng mili giây.
+- [x] 7.2 Backend: `MediaCleanup` nghe `MemberRemoved` (kick, rời) và `RoomEnded` sau commit, nhờ LiveKit đuổi người hoặc đóng phòng, trên luồng riêng,
+      ngoài transaction (`MediaCleanupTests`, `MediaCleanupWiringTests`). Phá thử: bỏ kiểm tra chỗ ngồi, bỏ việc đuổi khi kick, cho phép `screen_share` đều làm test đỏ.
+- [x] 7.3 Frontend: `useRoomMedia` (vào cuộc gọi khi phòng mở, không bật gì; tải `livekit-client` khi cần, chunk riêng), `mediaErrors` (6 test), nút micro và camera ở
+      `NowPlayingBar`, ô người (`MemberTile`) hiện camera, biểu tượng tắt micro, viền khi đang nói, banner "Bật tiếng" khi trình duyệt chặn âm thanh.
+- [ ] 7.4 Kiểm bằng tay (cần bạn): hai đến ba thiết bị, khác mạng (điện thoại dùng 4G), bật tắt micro và camera, bị kick, rời phòng, phòng kết thúc,
+      từ chối quyền, mở phòng ở hai tab cùng tài khoản. Đặt ba biến `LIVEKIT_*` trên Render trước khi deploy.
+- [ ] 7.5 Giới hạn đã biết: thành viên chỉ hết hạn giữ chỗ (không kick, không rời) chưa bị đuổi khỏi cuộc gọi đang diễn ra; token đã cấp cho người bị kick
+      còn dùng được trong tối đa 2 phút; chưa chọn thiết bị (mic/camera) và chưa có chất lượng thích ứng thủ công.
 
 ## Ôn tập và phỏng vấn thử (xuyên suốt)
 

@@ -230,7 +230,9 @@ integrations.
 - Messaging: Confirm module boundary and temporary message storage/cleanup approach.
 - Deployment: Choose hosting and runtime configuration when preparing release.
 
-Microservices, Kafka, Redis, Kubernetes, and LiveKit are **not MVP dependencies**. Add infrastructure only to address a
+Microservices, Kafka, Redis, and Kubernetes are **not MVP dependencies**. LiveKit (a hosted SFU) is used only for the camera and microphone of a
+room (added 2026-12-13): the backend makes short-lived access tokens and removes people from a call, the browser talks to LiveKit directly, and
+no media passes through the application. Add infrastructure only to address a
 demonstrated requirement.
 
 ## 8. Related Documents

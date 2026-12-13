@@ -30,8 +30,9 @@ reliability.
 | Room Management       | Membership, Host transfer, kick, leave, room expiration                          |
 | Realtime Chat         | Room messaging with temporary history                                            |
 | Connection Recovery   | Reconnection, playback state recovery, Host failover                             |
+| Camera and Microphone | Voice and video between the members of a room, through a media server (SFU)      |
 
-Screen sharing, microphone, camera, and advanced movie management are outside the MVP.
+Screen sharing and advanced movie management are outside the MVP. Camera and microphone were brought into scope on 2026-12-13 (FR-MEDIA-01 to FR-MEDIA-04), carried by a media server.
 
 ## 3. Functional Requirements
 
@@ -189,6 +190,18 @@ discovered.
 - **FR-PUB-08:** Kick behaves identically in PRIVATE and PUBLIC rooms. Ban is outside the MVP, so a kicked participant
   in a PUBLIC room can rejoin while the room remains joinable (FR-CONN-06).
 
+### 3.9. Camera and Microphone
+
+Added 2026-12-13 at the user's request. The media itself is carried by a media server (LiveKit, an SFU), not by this application.
+
+- **FR-MEDIA-01:** A participant who holds a seat in an active room can join the call of that room. Joining the call turns nothing on: the
+  camera and the microphone are turned on, and off, only by the participant's own action, and each participant sees who has them on.
+- **FR-MEDIA-02:** Only a participant who holds a seat in an active room can get access to its call. A participant who leaves or is removed by the
+  Host is taken out of the call, and the call is closed when the room ends. Access tokens are short-lived and made for one person and one room.
+- **FR-MEDIA-03:** Only the camera and the microphone can be sent: screen sharing is not allowed, and the call carries no chat or data of its own.
+  The application stores no media and no media state.
+- **FR-MEDIA-04:** When the media server is not set up or does not answer, the room works as before without camera and microphone.
+
 ## 4. Business Rules
 
 ### 4.1. Room Lifecycle
@@ -287,6 +300,11 @@ room with no occupied slot is not listed but can still be
 previewed and joined by ID until it expires. Joining
 requires authentication and follows the normal capacity and lifecycle rules.
 
+### Camera and Microphone
+
+A participant can turn their camera and microphone on and off, and sees and hears the others who have theirs on. Someone removed by the
+Host, or who left, is out of the call; nobody outside the room can join it.
+
 ### Room Capacity
 
 Rooms cannot exceed 6 participants, including temporarily reserved slots.
@@ -328,7 +346,6 @@ Unauthorized users and removed participants cannot perform protected room operat
 
 - Public room search, filtering, ranking, and moderation tooling beyond Host kick, including Ban.
 - Screen sharing and Presenter roles.
-- Microphone and camera communication.
 - Watchlist and a full watch history (continue watching is in scope: FR-MOV-06).
 - Advanced recommendations.
 - Permanent chat history.

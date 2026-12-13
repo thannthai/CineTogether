@@ -15,6 +15,7 @@ import com.thanh.cinetogether.watchparty.domain.room.HostOnlyException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidInviteException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidPagingException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidTargetException;
+import com.thanh.cinetogether.watchparty.domain.room.MediaUnavailableException;
 import com.thanh.cinetogether.watchparty.domain.room.MembershipRequiredException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomFullException;
@@ -61,6 +62,11 @@ class WatchPartyExceptionHandler {
     @ExceptionHandler(InvalidTargetException.class)
     ProblemDetail invalidTarget(InvalidTargetException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage(), "INVALID_TARGET");
+    }
+
+    @ExceptionHandler(MediaUnavailableException.class)
+    ProblemDetail mediaUnavailable(MediaUnavailableException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), "MEDIA_UNAVAILABLE");
     }
 
     @ExceptionHandler(InvalidPagingException.class)

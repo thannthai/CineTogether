@@ -90,6 +90,7 @@ as an OAuth2 Resource Server. No Supabase secret is needed anywhere in this repo
 | `frontend/.env.local`   | `VITE_SUPABASE_PUBLISHABLE_KEY`  | Public client key (`sb_publishable_...`), safe for browsers |
 | `frontend/.env.local`   | `VITE_API_BASE_URL`              | Backend base URL (`http://localhost:8080/api/v1`)         |
 | `backend/.env`          | `SUPABASE_URL`                   | Same project URL; used to derive issuer and JWKS URL      |
+| `backend/.env`          | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud project of the room's camera and microphone (`wss://<project>.livekit.cloud`). Optional: without them `POST /rooms/{id}/media-token` answers 503 and rooms work without a call. Set the same three on Render. The secret never goes to a `VITE_*` variable; the frontend gets the address with the token. Tests ignore `.env` for these (fixed fake values in `build.gradle.kts`). |
 
 Templates with placeholders are in `backend/.env.example` and `frontend/.env.example` (these are tracked).
 **`SUPABASE_URL` and `VITE_SUPABASE_URL` must be identical.** A one-character typo in the backend value was found and

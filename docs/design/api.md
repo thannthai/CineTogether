@@ -23,7 +23,7 @@ in [Database Design](database.md).
 Clients never submit their identity, Host role, server timestamps, or playback version as writable values.
 
 **Out of scope:** public-room search, ranking, and moderation tools, watchlists, a full watch history, recommendations, permanent
-chat, media uploads, transcoding, microphone, camera, screen sharing, and custom authentication endpoints.
+chat, media uploads, transcoding, screen sharing, and custom authentication endpoints.
 
 Public Room Discovery and Preview are part of the MVP (§2.4).
 
@@ -120,6 +120,7 @@ Core error codes:
 - `PROVIDER_UNAVAILABLE`
 - `PROGRESS_NOT_FOUND` (`404`: no saved progress for that movie; added 2026-12-13)
 - `SERVICE_UNAVAILABLE` (`503`: the database did not answer in time; the cause is never sent; added 2026-12-13)
+- `MEDIA_UNAVAILABLE` (`503`: no media server is set up for camera and microphone; added 2026-12-13)
 - `RATE_LIMITED`
 - `AUTH_FAILED` (WebSocket `AUTH` rejected)
 - `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `INTERNAL_ERROR` (WebSocket only, see §3.4; added 2026-12-11)
@@ -129,7 +130,7 @@ The frontend maps error codes to user-facing Vietnamese messages.
 A `401` always has the same body, whatever the reason (missing, malformed, expired, or wrongly signed token), so it does
 not reveal why a token was rejected. The reason is in the standard `WWW-Authenticate: Bearer error="invalid_token"`
 header. Implemented so far: `UNAUTHENTICATED`, `VALIDATION_ERROR`, `MOVIE_NOT_FOUND`, `PROVIDER_UNAVAILABLE`, `INVALID_SELECTION`,
-`INVALID_INVITE`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_ENDED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY`, `INVALID_TARGET`, `SERVICE_UNAVAILABLE` and `PROGRESS_NOT_FOUND`. Not implemented
+`INVALID_INVITE`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_ENDED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY`, `INVALID_TARGET`, `SERVICE_UNAVAILABLE`, `MEDIA_UNAVAILABLE` and `PROGRESS_NOT_FOUND`. Not implemented
 yet: `MEMBER_REMOVED` and the generic `FORBIDDEN`, which is used only if no more specific code applies. The WebSocket also uses
 `STALE_PLAYBACK_VERSION`, `AUTH_FAILED` and `RATE_LIMITED` (see §3.4).
 
@@ -710,6 +711,33 @@ Protected room operations and chat access become unavailable. The room ends with
 `403 MEMBERSHIP_REQUIRED`; a member who is not the Host, or the Host while only reserved (`DISCONNECTED`), receives
 `403 HOST_ONLY`; an unknown room is `404 ROOM_NOT_FOUND`; an ended or expired room is `410 ROOM_ENDED`. The Host is always the owner
 of the token. Closing the connection of a removed member and broadcasting the change come with the WebSocket (§3).
+
+#### I. Camera and Microphone Access
+
+```http
+POST /api/v1/rooms/{roomId}/media-token
+```
+
+No body. Response `200`:
+
+```json
+{ "url": "wss://<project>.livekit.cloud", "token": "<JWT>" }
+```
+
+Camera and microphone (FR-MEDIA-01 to FR-MEDIA-04) go through a media server (LiveKit, an SFU); this application only decides who may join the call
+of a room and never carries or stores media. The call is named after the room id and a person in it after their user id (the same ids the snapshot
+shows to members). The caller is the token's subject. A caller who holds a seat in the room (connected, or reserved and within the deadline) gets
+a token; a stranger, someone who left or was removed gets `403 MEMBERSHIP_REQUIRED`; an unknown room is `404 ROOM_NOT_FOUND`; an ended or
+expired room is `410 ROOM_ENDED`; without a media server set up (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) it is `503 MEDIA_UNAVAILABLE`
+and the room works without a call.
+
+The token is a JWT signed with the media server's API secret, valid for 2 minutes (it is only used to connect), and allows joining that one room and
+publishing `camera` and `microphone` only (no screen share, no data messages). Joining the call turns nothing on: the client turns its camera or
+microphone on by its own action. Joining again with the same identity replaces the older connection. After the commit of a kick, a leave or the end of
+a room, the application asks the media server to remove that person, or to close the room's call (best effort, on its own thread, outside any
+transaction); a removed person's token, if still unexpired, is refused a new token by this endpoint but is otherwise valid for its remaining
+seconds. Known limit: a member whose reservation merely lapsed (no kick, no leave) is not removed from an ongoing call until they disconnect
+or the room ends; the browser leaves the call when it loses the room.
 
 All room mutations must validate the current room state and permissions on the server.
 
@@ -1320,8 +1348,8 @@ After login the frontend returns the user to the previewed room. From the Join s
 No contract decision is open for the MVP. The movie provider identifiers are validated through the catalog (`MovieSelectionCheck`), and the heartbeat
 intervals, close codes and rate limits of the WebSocket are settled in §3.5.
 
-Camera and microphone signalling (WebRTC) is not part of this contract yet. It is planned as the last phase and needs an approved scope change first
-(see `docs/development/watch-party-plan.md`, phase 7); it will be added to §3 when that phase starts.
+Camera and microphone use a media server (LiveKit). Its signalling does not pass through this WebSocket: the only contract is §2.3 I (the access token).
+The scope change was approved on 2026-12-13 (`docs/development/watch-party-plan.md`, phase 7).
 
 ## 6. Related Documents
 

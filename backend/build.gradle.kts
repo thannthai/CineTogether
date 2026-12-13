@@ -30,6 +30,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.flywaydb:flyway-database-postgresql")
+    // Server SDK of LiveKit (the media server of camera and microphone): makes the room access tokens and removes people from a call.
+    implementation("io.livekit:livekit-server:0.10.0")
     implementation("org.springframework.modulith:spring-modulith-observability-api")
     implementation("org.springframework.modulith:spring-modulith-starter-core")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
@@ -69,6 +71,10 @@ tasks.withType<Test> {
     // turns it on itself, or calls it directly.
     systemProperty("app.watch-party.sweeper.enabled", "false")
     systemProperty("app.watch-party.chat-cleanup.enabled", "false")
+    // A fixed media server setting, so a developer's backend/.env (which holds the real keys) never reaches a test. The address is never contacted.
+    systemProperty("app.media.livekit.url", "wss://media.test.invalid")
+    systemProperty("app.media.livekit.api-key", "test-key")
+    systemProperty("app.media.livekit.api-secret", "test-secret-that-is-long-enough-for-hs256")
 }
 
 // The load tests (tag "load", package ...load) start a separate server process and many clients; they take minutes and print numbers

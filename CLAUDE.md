@@ -13,6 +13,7 @@ Stack:
 - Spring Security with Supabase Auth JWT
 - React frontend, REST APIs, native WebSocket
 - External movie provider adapter and browser-side HLS playback
+- LiveKit (hosted SFU) for the camera and microphone of a room
 
 Repository:
 
@@ -46,8 +47,9 @@ Ask for clarification when a change would affect business rules, public contract
 - Use short transactions and the documented concurrency strategy.
 - Keep external provider calls outside database transactions.
 - Do not introduce unnecessary abstractions, dependencies, services, or infrastructure.
-- Do not implement out-of-scope features, including screen sharing, voice/camera, watchlists, recommendations, and
-  advanced public-room search or moderation.
+- Do not implement out-of-scope features, including screen sharing, watchlists, recommendations, and advanced
+  public-room search or moderation. Camera and microphone are in scope since 2026-12-13, carried by LiveKit (an SFU):
+  the backend only decides who may join a room's call and never carries media.
 
 ## Frontend Architecture
 

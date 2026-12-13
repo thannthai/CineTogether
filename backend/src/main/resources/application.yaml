@@ -68,6 +68,13 @@ app:
     chat-cleanup:
       enabled: true
       interval: 1h
+  media:
+    # Camera and microphone of a room go through LiveKit (an SFU). Without these three the endpoint answers 503 MEDIA_UNAVAILABLE.
+    livekit:
+      url: ${LIVEKIT_URL:}              # wss://<project>.livekit.cloud
+      api-key: ${LIVEKIT_API_KEY:}
+      api-secret: ${LIVEKIT_API_SECRET:}
+      token-ttl: 2m
   viewing:
     # A "day" of watching (the streak of days) is a day of this zone, so it does not end in the middle of the morning of the viewers.
     zone: Asia/Ho_Chi_Minh

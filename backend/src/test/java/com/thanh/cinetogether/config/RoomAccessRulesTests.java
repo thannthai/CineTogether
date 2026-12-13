@@ -71,6 +71,7 @@ class RoomAccessRulesTests {
             "GET,    /api/v1/rooms/" + ROOM,
             "GET,    /api/v1/rooms/" + ROOM + "/messages",
             "POST,   /api/v1/rooms/" + ROOM + "/messages",
+            "POST,   /api/v1/rooms/" + ROOM + "/media-token",
             "POST,   /api/v1/rooms/" + ROOM + "/leave",
             "POST,   /api/v1/rooms/" + ROOM + "/transfer-host",
             "POST,   /api/v1/rooms/" + ROOM + "/members/" + MEMBERSHIP + "/kick",
@@ -92,6 +93,7 @@ class RoomAccessRulesTests {
             "GET,    /api/v1/rooms/" + ROOM,
             "GET,    /api/v1/rooms/" + ROOM + "/messages",
             "POST,   /api/v1/rooms/" + ROOM + "/leave",
+            "POST,   /api/v1/rooms/" + ROOM + "/media-token",
             "POST,   /api/v1/rooms/" + ROOM + "/end"
     })
     void anInvalidTokenIsRefused(String method, String uri) throws Exception {
@@ -109,6 +111,7 @@ class RoomAccessRulesTests {
             "GET|/api/v1/rooms/" + ROOM + "||404",
             "GET|/api/v1/rooms/" + ROOM + "/messages||404",
             "POST|/api/v1/rooms/" + ROOM + "/leave||404",
+            "POST|/api/v1/rooms/" + ROOM + "/media-token||404",
             "POST|/api/v1/rooms/" + ROOM + "/transfer-host|{\"targetMembershipId\":\"" + MEMBERSHIP + "\"}|404",
             "POST|/api/v1/rooms/" + ROOM + "/members/" + MEMBERSHIP + "/kick||404",
             "POST|/api/v1/rooms/" + ROOM + "/end||404"

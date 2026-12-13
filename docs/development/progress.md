@@ -4,8 +4,7 @@
 
 Watch Party. The backend (rooms, public rooms, WebSocket and synchronized playback, chat, sweeper, the pause rule) and the frontend wired to it (phases 1 to 5 of
 `watch-party-plan.md`) are implemented and tested; the checks that need two real people in one room are still to be done by hand, so the Watch Party milestone
-boxes below stay unchecked. Phase 6 is under way (2026-12-13, plan in `watch-party-plan.md`): the multi-client tests, the load tests and the code of 6.3a and 6.3b are done; what is left needs the user (the two-person checks, deploy, the Render health check setting, acceptance on the deployed site). Then phase 7
-(camera and microphone, a scope change that needs the user's approval first: until then `requirements.md` §7 and `CLAUDE.md` keep them out of scope and the room screen hides them).
+boxes below stay unchecked. Phase 6 is under way (2026-12-13, plan in `watch-party-plan.md`): the multi-client tests, the load tests and the code of 6.3a and 6.3b are done; what is left needs the user (the two-person checks, deploy, the Render health check setting, acceptance on the deployed site). Phase 7 (camera and microphone through LiveKit Cloud) is coded and tested (2026-12-13, see below); its checks with real devices are still to be done by hand.
 Watch Alone is feature complete (2026-11-27) and deployed (2026-11-28, see "Deployment and polish"); the Authentication and Movie Catalog & Watch Alone milestone boxes stay
 unchecked until the manual checks under "Still to check" are done.
 
@@ -451,6 +450,18 @@ Frontend: feature `viewing` (`playClock`, a pure clock with 11 tests, `useViewin
 (the eye is the number of people) after "Xem tiếp". Checked in Chrome with the user's session on the local stack: 46 s played were recorded as 46 s, after a 850 s seek and 24 s more the day held 86 s (the seek was
 not counted), the streak was 1, `movie_views` had the movie and the row showed it with one eye. Fix after the first look (same day): the most watched row showed no year and its card did not lift or open the preview like the others, so the list now keeps the year and the type (migration `V4`, sent with the report) and the row uses the same `MovieCard` as every other row (hover popup, year, original title), and `.row-scroller` has room above so a lifted card no longer loses its top border (this also fixed the "Xem tiếp" cards). Not recorded: time in a Watch Party room; the figure is the player's own, so it is only a personal statistic (the server limits it
 but cannot prove it); the first deploy applies `V3` and `V4` to the Supabase database.
+
+Phase 7, camera and microphone (2026-12-13, scope change approved by the user; backend `./gradlew test` 953 pass, frontend `npm test` 272, lint and build clean; the steps are in
+`watch-party-plan.md`). Decision: LiveKit Cloud (an SFU, EU Frankfurt project) instead of a WebRTC mesh: one upload per person, TURN included, no signalling of our own. The user created the
+project and put `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in `backend/.env` (an admin call with those keys answered 200 from the real server). Backend: `POST /api/v1/rooms/{roomId}/media-token`
+(`RoomMedia` in the room frame; a seat holder of an active room gets `{url, token}`, else 403/404/410, 503 `MEDIA_UNAVAILABLE` when not set up); `LiveKitMediaProvider` signs the token locally (2 minutes, one room,
+`camera` and `microphone` only, no data); `MediaCleanup` asks LiveKit to remove a person who left or was kicked and to close the call of an ended room (after the commit, own thread). Contract in `api.md` §2.3 I,
+`requirements.md` FR-MEDIA-01 to 04. Tests: provider (claims, signature, expiry, admin calls against a local fake server), who gets a token, the endpoint, the cleanup (unit and wired through real kick, leave and end);
+breaking the seat check, the removal on kick, or allowing screen share each turned tests red, and a test caught that the SDK counts `ttl` in milliseconds. Frontend: `useRoomMedia` (joins the call when the room opens, turns
+nothing on, `livekit-client` in its own lazy chunk of 613 kB), mic and camera buttons in the now-playing bar, camera video, muted mark and speaking ring on the tiles, an "enable sound" banner when the browser blocks audio,
+Vietnamese messages for denied or missing devices (`mediaErrors`, 6 tests). **Not checked:** anything with real devices (two or three browsers, other networks, phones), the deployed site (the three `LIVEKIT_*` variables must be set on
+Render first), the free plan's limits. Known limits: a member whose reservation only lapsed is not removed from a running call until they disconnect or the room ends; a kicked person's old token works for up to 2 minutes; no
+device picker. Not recorded: media in the viewing statistics.
 
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
