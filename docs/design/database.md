@@ -14,7 +14,7 @@ in [Product Requirements](../product/requirements.md) and [Watch Party Design](w
 
 ### 1.1. Database Entities
 
-The MVP uses five tables for the rooms and one for continue watching (added 2026-12-13, migration `V2`):
+The MVP uses five tables for the rooms, one for continue watching (migration `V2`) and three for what users watch (migration `V3`), added 2026-12-13:
 
 | Entity                 | Responsibility                                                 |
 |------------------------|----------------------------------------------------------------|
@@ -24,6 +24,9 @@ The MVP uses five tables for the rooms and one for continue watching (added 2026
 | `room_playback_states` | Authoritative shared playback state                            |
 | `room_chat_messages`   | Temporary room chat messages                                   |
 | `watch_progress`       | How far each user got in each unfinished movie (FR-MOV-06)     |
+| `movie_views`          | Which user has seen which movie (FR-MOV-07)                    |
+| `user_watch_days`      | Seconds each user really watched on each day (FR-MOV-08)       |
+| `user_watch_stats`     | Total time and streaks of each user, worked out in advance     |
 
 ### 1.2. Design Decisions
 
@@ -331,6 +334,30 @@ Continue watching (FR-MOV-06): one row per user and movie, holding the last epis
 - A movie watched to its end (95 %) has its row deleted; the first 30 seconds are not saved. These rules are in the application, not in the schema.
 - After each save the user's rows beyond the newest 50 are deleted.
 - The row is private to its user: every statement names `user_id`. No other module reads it.
+
+### 3.7. `movie_views`, `user_watch_days` and `user_watch_stats`
+
+What users watch (FR-MOV-07 and FR-MOV-08; migration `V3`).
+
+**`movie_views`**: one row per user and movie that the user has seen (30 seconds of real playing in one viewing). Columns: `user_id`,
+`provider_key`, `movie_external_id`, `first_viewed_at`, `last_viewed_at`, `title`, `original_title`, `poster_url`, `release_year`, `movie_type`
+(kept so the list needs no provider call; the last two were added by migration `V4`, null before, `1900 <= release_year <= 2100`, `movie_type` `MOVIE` or `SERIES`). Primary key `(user_id, provider_key, movie_external_id)`; foreign key `user_id` → `app_users.id` `ON DELETE CASCADE`;
+`last_viewed_at >= first_viewed_at`; `title` not blank; index `(provider_key, movie_external_id)`. The most watched are the movies with most rows;
+`last_viewed_at` is kept so a list by a recent period can be made later without recording anything again.
+
+**`user_watch_days`**: the raw data, the seconds a user really watched on each day. Columns `user_id`, `day` (DATE, a day of Vietnam), `seconds`.
+Primary key `(user_id, day)`; `ON DELETE CASCADE`; `0 <= seconds <= 86400`. Everything about time can be worked out from it again.
+
+**`user_watch_stats`**: worked out in advance, one row per user: `total_seconds`, `current_streak`, `longest_streak`, `last_active_day`,
+`last_heartbeat_at` (the moment of the user's last report, used to hold the credited time to what is possible). Primary key `user_id`;
+`ON DELETE CASCADE`; `longest_streak >= current_streak`. The row is also the lock that serialises the reports of one user, so the streak is never
+counted twice. The stored `current_streak` only changes when the user watches; the API works out the streak as of today.
+
+**Design Notes**
+
+- A report is one transaction: lock the stats row (`SELECT ... FOR UPDATE`), add the seconds to the day (`INSERT ... ON CONFLICT DO UPDATE`), update
+  the streak when the day first reaches a minute, save the stats, and upsert the view when the viewing reached 30 seconds.
+- Everything is private to its user except the count of people per movie. No other module reads these tables.
 
 ## 4. Constraints & Indexes
 

@@ -68,6 +68,9 @@ app:
     chat-cleanup:
       enabled: true
       interval: 1h
+  viewing:
+    # A "day" of watching (the streak of days) is a day of this zone, so it does not end in the middle of the morning of the viewers.
+    zone: Asia/Ho_Chi_Minh
   rate-limit:
     # The public rooms need no token, so each client (by connection address) may make this many requests per window, shared by the
     # list and the preview; above it the answer is 429 RATE_LIMITED. In memory: right for one instance.

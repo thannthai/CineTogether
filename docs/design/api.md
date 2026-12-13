@@ -241,7 +241,10 @@ Each `MovieSummary` includes `providerKey`, `movieId`, `title`, `type`, and opti
 `{ "current": 8, "total": 24, "completed": false }`: the latest episode, the planned number of episodes and whether the
 series is finished. `current` and `total` are null when the provider does not say (the list never has `total` for a
 series that is still airing, only the detail does), and a single-part movie is `{ "current": null, "total": null,
-"completed": true }`. Every optional field is null when unknown.
+"completed": true }`. Every optional field is null when unknown. The provider's own episode label is sometimes behind its episodes
+(Sinh Tử says "Tập 08" with its latest episode "Tập 80"), so when the label is a bare episode number, `current` is the highest episode
+number found in the provider's `last_episodes` (list) or in the episodes of the detail, if that is higher; a fraction such as "Hoàn Tất
+(8/8)" and "Full" are never changed, and a number past the planned total, above 1000, or not readable is ignored (2026-12-13).
 
 `GET /catalog/home` returns:
 
@@ -820,6 +823,45 @@ recently saved first. Each item: `providerKey`, `movieId`, `episodeId`, `episode
 **C. One movie.** `200` with the same item, or `404 PROGRESS_NOT_FOUND` when the user has not started the movie or has finished it.
 
 **D. Remove.** `204`, also when there was nothing to remove.
+
+### 2.6. Viewing, Watch Time and the Most Watched
+
+Added 2026-12-13 (FR-MOV-07 and FR-MOV-08).
+
+| Method | Endpoint                 | Access        | Purpose                                                        |
+|--------|--------------------------|---------------|----------------------------------------------------------------|
+| `POST` | `/me/viewing`            | Authenticated | The player reports what it has really played                   |
+| `GET`  | `/me/watch-stats`        | Authenticated | The caller's watch time and streaks                            |
+| `GET`  | `/trending?limit=`       | Public        | The movies seen by the most people                             |
+
+**A. Report.** The player sends this every 10 seconds while the video plays, when it pauses, and when the page is hidden or closed:
+
+```json
+{ "providerKey": "kkphim", "movieId": "sinh-tu", "title": "Sinh Tử", "originalTitle": "Life And Death",
+  "posterUrl": "https://img.example/sinh-tu.jpg", "releaseYear": 2019, "type": "SERIES", "seconds": 10, "sessionSeconds": 46 }
+```
+
+`seconds` is the time the video really played since the last report (the player counts the time it plays, from the events of the video, not
+the position it reaches, so seeking adds nothing); `sessionSeconds` is the time it has played in this viewing so far. The answer is `204`. The
+user is the token's subject; a `userId` in the body is ignored. Rules (a breach is `400 VALIDATION_ERROR`): `seconds` and `sessionSeconds` are
+0 to 86 400; `providerKey` at most 50 characters, `movieId` 255, `title` 300 (required), `originalTitle` 300; no control characters;
+`posterUrl` at most 1000 characters and an `https` link; `releaseYear` (optional) 1900 to 2100; `type` (optional) `MOVIE` or `SERIES`. What the server does, in one short transaction that locks the user's stats row:
+
+- **Time.** The seconds credited are at most 30 per report and no more than the time that has gone by since the user's previous report plus 2
+  seconds (reporting faster than time passes gains nothing); a day holds at most 24 hours. They are added to the day and to the total.
+- **Streak.** A day counts once it holds 60 seconds of watching; the moment it first does, the streak grows by one if the previous day counted,
+  and starts again at one otherwise; the longest streak is kept. A day is a day of `app.viewing.zone` (`Asia/Ho_Chi_Minh`).
+- **View.** When `sessionSeconds` is at least 30 the user has seen the movie: one row per user and movie, whose last moment, title and poster
+  follow the latest viewing.
+
+**B. Watch stats.** `200 { "totalSeconds": 3600, "currentStreak": 4, "longestStreak": 9, "lastActiveDay": "2026-12-13" }`. The current streak is
+worked out as of today: it holds through the day after the last active one and is `0` once a whole day has been missed. A user who never watched
+gets zeros and `lastActiveDay: null`.
+
+**C. The most watched.** `200 {"items": [...]}` with up to `limit` movies (default 14, 1 to 50; anything else is `400 VALIDATION_ERROR`): every
+movie seen by at least one person, the one seen by most people first, then the most recently seen. Each item has only `providerKey`, `movieId`,
+`title`, `originalTitle`, `posterUrl`, `releaseYear`, `type` (the last two are null for a movie last watched before they were kept) and `viewers` (the number of different people). It never says who watched. Not personal: the same for
+everybody, with or without a token.
 
 ## 3. WebSocket Contract
 

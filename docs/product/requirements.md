@@ -57,7 +57,16 @@ Screen sharing, microphone, camera, and advanced movie management are outside th
   remove an entry; at most 50 movies are kept per user. The position is not recorded inside a Watch Party room, where the Host's playback
   decides the position.
 
-Watchlist, a full watch history, and recommendations are outside the MVP.
+- **FR-MOV-07:** The most watched (added 2026-12-13): the home page lists the movies that have been seen by the most people on the site ("Phim
+  Đang Thịnh Hành"), the most seen first, with the number of people. A person counts once per movie, however often they watch it. A movie counts
+  as seen by a signed-in user after 30 seconds of real playing. Every movie seen by at least one person is eligible; it is the same list for
+  everybody (not personal), and it never says who watched.
+- **FR-MOV-08:** Watch time and streaks (added 2026-12-13): the time each signed-in user really watches is recorded (the time the video plays;
+  seeking adds nothing), per day, with the total, the current streak of days and the longest one. A day counts for the streak once it holds a
+  minute of watching, and a day is a day of Vietnam (`Asia/Ho_Chi_Minh`). This is private to the user, who can read it through the API; no screen
+  shows it yet. Time spent in a Watch Party room is not recorded yet.
+
+Watchlist, a full watch history, and personal recommendations are outside the MVP.
 
 ### 3.3. Watch Party — Room Management
 

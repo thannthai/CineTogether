@@ -52,6 +52,8 @@ class SecurityConfig {
                                 "/api/v1/movies/*/*").permitAll()
                         // The public rooms are open to visitors without an account, for reading only. Joining a room still needs a token.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public-rooms", "/api/v1/public-rooms/*").permitAll()
+                        // The most watched movies: the count of people per movie, nothing about who they are.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/trending").permitAll()
                         // The room WebSocket handshake carries no token (a browser cannot send one with it): the first message, AUTH, is
                         // checked against the same keys. The origins allowed to open it are restricted in WebSocketConfig.
                         .requestMatchers(HttpMethod.GET, "/ws/rooms/*").permitAll()

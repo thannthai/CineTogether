@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
 @WebMvcTest(excludeFilters = @ComponentScan.Filter(type = FilterType.REGEX,
-        pattern = "com\\.thanh\\.cinetogether\\.(identity|catalog|watchparty|watchprogress)\\..*"))
+        pattern = "com\\.thanh\\.cinetogether\\.(identity|catalog|watchparty|watchprogress|viewing)\\..*"))
 @Import(SecurityConfig.class)
 @interface SecurityWebMvcTest {
 }

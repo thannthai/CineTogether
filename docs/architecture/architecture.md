@@ -88,6 +88,7 @@ Boot. Compatibility, browser restrictions, and content usage rights must be veri
 | `watchparty`    | Room lifecycle, visibility, membership, Host ownership, shared playback state, public room discovery |
 | `messaging`     | Room chat and temporary message history                                                              |
 | `watchprogress` | Continue watching: the position of each unfinished movie per user (added 2026-12-13); depends on nothing |
+| `viewing`       | Watch time, streaks and the most watched movies (added 2026-12-13); depends on nothing                  |
 
 ```mermaid
 flowchart TB
