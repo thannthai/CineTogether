@@ -10,6 +10,7 @@ import { MovieTags } from '../components/MovieTags'
 import { genreSlug } from '../lib/browse/filters'
 import { differentTitle } from '../lib/movie/movieLabels'
 import { togetherPath, watchPath } from '../lib/movie/moviePaths'
+import { useSavedProgress } from '../../progress'
 import type { MovieDetail, MovieSummary } from '../api/types'
 import '../catalog.css'
 
@@ -46,6 +47,9 @@ export function DetailPage() {
   const { providerKey = '', movieId = '' } = useParams()
   const detail = useAsync(() => getMovieCached(providerKey, movieId), `detail:${providerKey}/${movieId}`)
   const title = detail.status === 'ready' ? detail.data.title : null
+  // Continue watching: where the signed-in user stopped (null for a guest, or when they have not started the movie).
+  const saved = useSavedProgress(providerKey, movieId)
+  const stopped = saved.status === 'ready' ? saved.data : null
 
   useEffect(() => {
     if (!title) return
@@ -81,6 +85,8 @@ export function DetailPage() {
   const background = movie.backdropUrl ?? movie.posterUrl
   const genres = movie.genres ?? []
   const firstEpisode = movie.episodes[0]
+  // The episode to go on with: the saved one, if the movie still has it.
+  const resumeEpisode = stopped ? movie.episodes.find((episode) => episode.episodeId === stopped.episodeId) : undefined
   const related = genres.map(genreSlug).find((slug): slug is string => slug !== undefined)
 
   return (
@@ -133,8 +139,9 @@ export function DetailPage() {
             )}
             <div className="hero-actions">
               {firstEpisode ? (
-                <Link className="btn primary large" to={watchPath(movie, firstEpisode.episodeId)}>
-                  <Icon name="play" size={16} /> Xem ngay
+                <Link className="btn primary large" to={watchPath(movie, (resumeEpisode ?? firstEpisode).episodeId)}>
+                  <Icon name="play" size={16} />{' '}
+                  {resumeEpisode ? (movie.episodes.length > 1 ? `Xem tiếp · ${resumeEpisode.title}` : 'Xem tiếp') : 'Xem ngay'}
                 </Link>
               ) : (
                 <button className="btn primary large" disabled>

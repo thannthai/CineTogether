@@ -1,13 +1,15 @@
-import { useEffect, useEffectEvent, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useRef, type RefObject } from 'react'
 
 type Handlers = { onFailure: () => void; onNative: () => void }
 
 // Attaches an HLS stream to a <video> with hls.js, which is loaded only when a stream is opened.
 // Browsers without Media Source Extensions (iPhone Safari) play the stream themselves: `onNative` tells the
 // caller to show the browser's own controls.
-export function useHls(video: RefObject<HTMLVideoElement | null>, url: string, { onFailure, onNative }: Handlers) {
+// `startAt` (seconds) is where the stream starts: the place the user stopped at, kept for as long as this stream is attached.
+export function useHls(video: RefObject<HTMLVideoElement | null>, url: string, { onFailure, onNative }: Handlers, startAt?: number) {
   const fail = useEffectEvent(onFailure)
   const showNative = useEffectEvent(onNative)
+  const start = useRef(startAt)
 
   useEffect(() => {
     const element = video.current
@@ -22,13 +24,18 @@ export function useHls(video: RefObject<HTMLVideoElement | null>, url: string, {
         if (!Hls.isSupported()) {
           if (element.canPlayType('application/vnd.apple.mpegurl')) {
             showNative()
+            if (start.current) {
+              const from = start.current
+              element.addEventListener('loadedmetadata', () => (element.currentTime = from), { once: true })
+            }
             element.src = url
           } else {
             fail()
           }
           return
         }
-        const player = new Hls()
+        // -1 is the library's own default: from the beginning (or the live edge).
+        const player = new Hls({ startPosition: start.current ?? -1 })
         hls = player
         player.on(Hls.Events.ERROR, (_event, data) => {
           if (data.fatal) fail()

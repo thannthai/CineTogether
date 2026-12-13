@@ -6,6 +6,7 @@ import { Player } from './Player'
 import type { RoomControl } from '../lib/roomControl'
 import type { EpisodeNav } from './PlayerControls'
 import { playbackMessage } from '../lib/watchErrors'
+import type { ProgressTarget } from '../../progress'
 
 type Props = {
   providerKey: string
@@ -15,6 +16,8 @@ type Props = {
   episodeNav: EpisodeNav | null
   // Set inside a Watch Party room.
   room?: RoomControl
+  // Continue watching: the movie to keep the place of and where to start (seconds).
+  tracking?: { target: ProgressTarget; startAt?: number }
 }
 
 function Message({ title, text, action }: { title: string; text: string; action?: { label: string; run: () => void } }) {
@@ -33,7 +36,7 @@ function Message({ title, text, action }: { title: string; text: string; action?
 }
 
 // Resolves the stream of one episode (a signed-in call) and plays it.
-export function Playback({ providerKey, movieId, episodeId, poster, episodeNav, room }: Props) {
+export function Playback({ providerKey, movieId, episodeId, poster, episodeNav, room, tracking }: Props) {
   const source = useAsync(
     (signal) => getPlayback(providerKey, movieId, episodeId, signal),
     `playback:${providerKey}/${movieId}/${episodeId}`,
@@ -70,6 +73,7 @@ export function Playback({ providerKey, movieId, episodeId, poster, episodeNav, 
       poster={poster}
       episodeNav={episodeNav}
       room={room}
+      tracking={tracking}
       onFailure={() => setFailure({ url: streamUrl, attempt })}
     />
   )

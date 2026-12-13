@@ -20,6 +20,19 @@ describe('pickEpisode', () => {
   it('gives nothing for a movie without episodes', () => {
     expect(pickEpisode([], 'tap-01')).toBeNull()
   })
+
+  // Continue watching: a movie opened with no episode named goes on from where the user stopped.
+  it('goes on with the saved episode when the URL names none', () => {
+    expect(pickEpisode(episodes, null, 'tap-03')).toEqual({ episode: episodes[2], index: 2 })
+  })
+
+  it('lets the URL win over the saved episode', () => {
+    expect(pickEpisode(episodes, 'tap-01', 'tap-03')).toEqual({ episode: episodes[0], index: 0 })
+  })
+
+  it('ignores a saved episode that the movie no longer has', () => {
+    expect(pickEpisode(episodes, null, 'tap-99')).toEqual({ episode: episodes[0], index: 0 })
+  })
 })
 
 describe('neighbours', () => {

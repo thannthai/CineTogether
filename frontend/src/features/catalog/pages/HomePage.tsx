@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { errorMessage } from '../../../shared/lib/apiError'
 import { useAsync, type AsyncState } from '../../../shared/lib/useAsync'
 import { Icon } from '../../../shared/ui/Icon'
-import { WatchTogetherStrip } from '../../party'
 import { browseMovies, getHome } from '../api/catalogApi'
 import { browseHref, type BrowseFilters } from '../lib/browse/browseFilters'
+import { ContinueWatchingRow } from '../components/ContinueWatchingRow'
 import { Hero, HeroSkeleton } from '../components/Hero'
 import { InterestCards } from '../components/InterestCards'
 import { MovieRow } from '../components/MovieRow'
@@ -64,8 +64,8 @@ export function HomePage() {
         </section>
       )}
 
+      <ContinueWatchingRow />
       <InterestCards />
-      <WatchTogetherStrip />
 
       {home.status !== 'error' && (
         <MovieRow title="Phim mới cập nhật" seeAllTo={browseHref()} state={newUpdates} onRetry={home.reload} />

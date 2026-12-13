@@ -1,12 +1,15 @@
 import type { Episode } from '../../catalog'
 
-// The episode asked for in the URL, or the first one when there is none or it is unknown.
-export function pickEpisode(episodes: Episode[], wanted: string | null): { episode: Episode; index: number } | null {
+// The episode asked for in the URL; else the one the user stopped at (continue watching), if the movie still has it; else the first.
+export function pickEpisode(
+  episodes: Episode[],
+  wanted: string | null,
+  saved?: string | null,
+): { episode: Episode; index: number } | null {
   if (episodes.length === 0) return null
-  const index = Math.max(
-    0,
-    episodes.findIndex((episode) => episode.episodeId === wanted),
-  )
+  const named = episodes.findIndex((episode) => episode.episodeId === wanted)
+  const stopped = wanted ? -1 : episodes.findIndex((episode) => episode.episodeId === saved)
+  const index = Math.max(0, named >= 0 ? named : stopped)
   return { episode: episodes[index], index }
 }
 

@@ -4,6 +4,7 @@
 @import './components/InterestCards.css';
 @import './components/MovieRow.css';
 @import './components/MovieCard.css';
+@import './components/ContinueWatching.css';
 @import './pages/BrowsePage.css';
 @import './components/FilterPanel.css';
 @import './components/Pagination.css';

@@ -3,10 +3,10 @@ import { ApiError, problemFrom } from './apiError'
 import { getAccessToken } from './supabase'
 
 type Query = Record<string, string | number | undefined>
-type Options = { query?: Query; body?: unknown; signal?: AbortSignal; auth?: boolean }
+type Options = { query?: Query; body?: unknown; signal?: AbortSignal; auth?: boolean; keepalive?: boolean }
 
 // The token is sent only when `auth` is set: the backend answers 401 to a bad token even on public endpoints.
-async function request<T>(method: string, path: string, { query = {}, body, signal, auth }: Options): Promise<T> {
+async function request<T>(method: string, path: string, { query = {}, body, signal, auth, keepalive }: Options): Promise<T> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== '') params.set(key, String(value))
@@ -26,6 +26,8 @@ async function request<T>(method: string, path: string, { query = {}, body, sign
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
+    // The request may outlive the page (a save while it closes); only small bodies are allowed with it.
+    keepalive,
   })
   if (!response.ok) {
     const problem: unknown = await response.json().catch(() => null)
@@ -48,3 +50,8 @@ export const apiPatchAuth = <T>(path: string, body: unknown, signal?: AbortSigna
 // An empty body is allowed: the user in the token is always the one acting, so many calls need nothing else.
 export const apiPostAuth = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
   request<T>('POST', path, { body, signal, auth: true })
+
+export const apiPutAuth = <T>(path: string, body: unknown, { signal, keepalive }: { signal?: AbortSignal; keepalive?: boolean } = {}) =>
+  request<T>('PUT', path, { body, signal, auth: true, keepalive })
+
+export const apiDeleteAuth = <T>(path: string, signal?: AbortSignal) => request<T>('DELETE', path, { signal, auth: true })

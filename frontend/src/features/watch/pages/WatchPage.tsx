@@ -3,10 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../../shared/lib/apiError'
 import { useAsync } from '../../../shared/lib/useAsync'
 import { Icon } from '../../../shared/ui/Icon'
-import { useSoon } from '../../../shared/ui/soonContext'
-import { SoonTag } from '../../../shared/ui/SoonTag'
 import { useAuth, useAuthDialog } from '../../auth'
-import { getMovieCached, moviePath, watchPath } from '../../catalog'
+import { resumeSeconds, useSavedProgress } from '../../progress'
+import { getMovieCached, moviePath, togetherPath, watchPath } from '../../catalog'
 import { Playback } from '../components/Playback'
 import { neighbours, pickEpisode } from '../lib/pickEpisode'
 import '../watch.css'
@@ -16,12 +15,16 @@ export function WatchPage() {
   const [params] = useSearchParams()
   const auth = useAuth()
   const { openLogin, openRegister } = useAuthDialog()
-  const openSoon = useSoon()
   const navigate = useNavigate()
   const detail = useAsync(() => getMovieCached(providerKey, movieId), `watch:${providerKey}/${movieId}`)
 
+  // Continue watching: where the user stopped in this movie (loaded again when the episode in the address changes). A failure only means
+  // the movie starts from the beginning.
+  const saved = useSavedProgress(providerKey, movieId, params.get('episode') ?? '')
+  const savedProgress = saved.status === 'ready' ? saved.data : null
+
   const movie = detail.status === 'ready' ? detail.data : null
-  const picked = movie ? pickEpisode(movie.episodes, params.get('episode')) : null
+  const picked = movie ? pickEpisode(movie.episodes, params.get('episode'), savedProgress?.episodeId) : null
   const several = (movie?.episodes.length ?? 0) > 1
   const label = movie && picked && several ? `${movie.title} - ${picked.episode.title}` : movie?.title
 
@@ -97,6 +100,10 @@ export function WatchPage() {
               </button>
             </div>
           </div>
+        ) : saved.status === 'loading' ? (
+          <div className="player-state" role="status">
+            <span className="spinner" aria-hidden="true" />
+          </div>
         ) : (
           <Playback
             key={`${current.movieId}/${picked.episode.episodeId}`}
@@ -105,6 +112,18 @@ export function WatchPage() {
             episodeId={picked.episode.episodeId}
             poster={current.backdropUrl ?? current.posterUrl}
             episodeNav={episodeNav}
+            tracking={{
+              target: {
+                providerKey: current.providerKey,
+                movieId: current.movieId,
+                episodeId: picked.episode.episodeId,
+                title: current.title,
+                originalTitle: current.originalTitle ?? null,
+                posterUrl: current.posterUrl ?? null,
+                episodeTitle: several ? picked.episode.title : null,
+              },
+              startAt: resumeSeconds(savedProgress, picked.episode.episodeId),
+            }}
           />
         )}
       </div>
@@ -114,9 +133,9 @@ export function WatchPage() {
           <h1>{current.title}</h1>
           {picked && several && <p className="now-playing">Đang xem: {picked.episode.title}</p>}
         </div>
-        <button className="btn secondary" onClick={openSoon}>
-          <Icon name="people" size={16} /> Xem cùng <SoonTag />
-        </button>
+        <Link className="btn secondary" to={togetherPath(current)}>
+          <Icon name="people" size={16} /> Xem cùng
+        </Link>
       </div>
 
       {several && (
