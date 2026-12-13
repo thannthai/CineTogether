@@ -15,6 +15,10 @@ export const getSnapshot = (roomId: string, signal?: AbortSignal) => apiGetAuth<
 export const getMessages = async (roomId: string, signal?: AbortSignal) =>
   (await apiGetAuth<{ items: ChatMessage[] }>(`${room(roomId)}/messages`, { limit: 50 }, signal)).items
 
+// The address of the call of the room and a short-lived token to join it (only a member gets one).
+export const getMediaToken = (roomId: string, signal?: AbortSignal) =>
+  apiPostAuth<{ url: string; token: string }>(`${room(roomId)}/media-token`, undefined, signal)
+
 export const leaveRoom = (roomId: string, signal?: AbortSignal) => apiPostAuth<LeaveResult>(`${room(roomId)}/leave`, undefined, signal)
 
 export const endRoom = (roomId: string, signal?: AbortSignal) => apiPostAuth<void>(`${room(roomId)}/end`, undefined, signal)

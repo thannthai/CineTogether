@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import { commandErrorMessage } from '../lib/roomErrors'
 import type { ChatLine, RoomMember } from '../lib/roomModel'
+import type { PeerMedia } from '../hooks/useRoomMedia'
 import { Avatar, MemberTile } from './MemberTile'
 
 export type SideTab = 'chat' | 'people'
@@ -12,6 +13,8 @@ type Props = {
   tab: SideTab
   onTab: (tab: SideTab) => void
   members: RoomMember[]
+  // What each person is doing in the call, by user id.
+  peers: ReadonlyMap<string, PeerMedia>
   messages: ChatLine[]
   isHost: boolean
   capacity: number
@@ -28,7 +31,7 @@ type Props = {
 // Like the side panel of Google Meet: tabs for the chat and the people, the chat with the sender and time above the
 // text and a rounded input at the bottom.
 export function RoomSidebar(props: Props) {
-  const { tab, onTab, members, messages, isHost, capacity, canSend, onSend, onKick, onTransfer, sheetOpen, onCloseSheet } = props
+  const { tab, onTab, members, peers, messages, isHost, capacity, canSend, onSend, onKick, onTransfer, sheetOpen, onCloseSheet } = props
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -63,7 +66,7 @@ export function RoomSidebar(props: Props) {
 
       <div className="side-tiles">
         {members.map((member) => (
-          <MemberTile key={member.membershipId} member={member} />
+          <MemberTile key={member.membershipId} member={member} media={peers.get(member.userId)} />
         ))}
       </div>
 

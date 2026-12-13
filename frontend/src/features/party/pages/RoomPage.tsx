@@ -16,6 +16,7 @@ import { RoomHeader } from '../components/RoomHeader'
 import { RoomNotice } from '../components/RoomNotice'
 import { RoomPlayer } from '../components/RoomPlayer'
 import { RoomSidebar, type SideTab } from '../components/RoomSidebar'
+import { useRoomMedia } from '../hooks/useRoomMedia'
 import { useRoomSession } from '../hooks/useRoomSession'
 import { formatLeft, shouldWarn, timeLeftMs } from '../lib/expiry'
 import { recallInvite } from '../lib/inviteMemory'
@@ -77,6 +78,9 @@ export function RoomPage() {
     },
     [sendPlayback, tell],
   )
+
+  // The call of the room: joined as soon as the room is known, left when the room is closed to this user (kicked, ended, replaced) or on leaving.
+  const media = useRoomMedia(roomId, auth.status === 'signedIn' && snapshot !== null && !state.closed, tell)
 
   const members = useMemo(() => (snapshot ? buildMembers(snapshot) : []), [snapshot])
   const meUserId = snapshot ? myUserId(snapshot) : null
@@ -257,6 +261,22 @@ export function RoomPage() {
           <Icon name="alert" size={16} /> Phòng sẽ đóng sau {formatLeft(leftMs)} (lúc {clockLabel(snapshot.room.expiresAt)}).
         </div>
       )}
+      {media.status === 'failed' && (
+        <div className="room-banner warn" role="status">
+          <Icon name="alert" size={16} /> Chưa vào được cuộc gọi camera và micro. Xem phim vẫn bình thường.
+          <button className="chip-btn" onClick={media.retry}>
+            Thử lại
+          </button>
+        </div>
+      )}
+      {media.audioBlocked && (
+        <div className="room-banner warn" role="status">
+          <Icon name="alert" size={16} /> Trình duyệt đang chặn tiếng của cuộc gọi.
+          <button className="chip-btn" onClick={media.enableAudio}>
+            Bật tiếng
+          </button>
+        </div>
+      )}
       {toast && (
         <div className="room-banner warn" role="alert">
           <Icon name="alert" size={16} /> {toast}
@@ -280,10 +300,11 @@ export function RoomPage() {
             canChange={isHost && open}
             onChange={() => setChanging(true)}
             episodes={detail ? { list: detail.episodes, currentId: selection?.episodeId ?? null, onPick: pickEpisode } : null}
+            media={media}
           />
           <div className="room-strip" aria-label="Mọi người trong phòng">
             {members.map((member) => (
-              <MemberTile key={member.membershipId} member={member} />
+              <MemberTile key={member.membershipId} member={member} media={media.peers.get(member.userId)} />
             ))}
           </div>
         </section>
@@ -292,6 +313,7 @@ export function RoomPage() {
           tab={tab}
           onTab={setTab}
           members={members}
+          peers={media.peers}
           messages={lines}
           isHost={isHost}
           capacity={snapshot.room.capacity}

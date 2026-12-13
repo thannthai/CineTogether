@@ -158,3 +158,31 @@
   background: var(--primary);
   border-color: var(--primary);
 }
+
+.media-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.media-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--error-text);
+  cursor: pointer;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+}
+
+.media-btn.on {
+  color: var(--on-primary, #fff);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.media-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

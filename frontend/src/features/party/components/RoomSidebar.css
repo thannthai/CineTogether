@@ -40,6 +40,22 @@
   border-radius: 14px;
 }
 
+.tile video.tile-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* My own picture is shown like a mirror, as every call does. */
+.tile.me video.tile-video {
+  transform: scaleX(-1);
+}
+
+.tile.speaking {
+  box-shadow: 0 0 0 2.5px var(--primary);
+}
+
 .tile.offline {
   opacity: 0.7;
 }
