@@ -446,4 +446,39 @@ class KKPhimProviderTests {
                         pair -> URLDecoder.decode(pair[1], StandardCharsets.UTF_8)));
     }
 
+    // Sinh Tử at the provider: "episode_current" says "Tập 08", "last_episodes" and the episodes say 80.
+    @Test
+    void browseTrustsTheLatestEpisodeWhenTheLabelIsBehindIt() {
+        server.respond(LIST_PATH, """
+                {"data": {"items": [
+                  {"name": "Sinh Tử", "slug": "sinh-tu", "type": "series", "year": 2019, "episode_current": "Tập 08",
+                   "last_episodes": [{"server_name": "Vietsub", "is_ai": false, "name": "Tập 80"}], "category": []},
+                  {"name": "Đúng Dữ Liệu", "slug": "dung", "type": "series", "year": 2026, "episode_current": "Tập 9",
+                   "last_episodes": [{"server_name": "Vietsub", "name": "Tập 09"}], "category": []},
+                  {"name": "Hỏng Mã Hoá", "slug": "hong", "type": "series", "year": 2026, "episode_current": "Hoàn Tất (8/8)",
+                   "last_episodes": [{"server_name": "Vietsub", "name": "TÃƒÆ’Ã‚Â¡Ãƒâ€šÃ‚ÂºÃƒâ€šÃ‚Â­p 08"}], "category": []}],
+                 "params": {"pagination": {"currentPage": 1, "totalPages": 1}}}}
+                """);
+
+        MoviePage page = provider.browse(new BrowseQuery(null, null, null, null, Paging.of(0, 20)));
+
+        assertThat(page.items()).extracting(movie -> movie.progress()).containsExactly(
+                new EpisodeProgress(80, null, false), new EpisodeProgress(9, null, false), new EpisodeProgress(8, 8, true));
+    }
+
+    @Test
+    void detailTrustsTheLatestEpisodeWhenTheLabelIsBehindIt() {
+        server.respond("/phim/sinh-tu", """
+                {"movie": {"name": "Sinh Tử", "slug": "sinh-tu", "type": "series", "episode_current": "Tập 08",
+                           "episode_total": "80", "status": "completed", "category": []},
+                 "episodes": [{"server_name": "Vietsub", "server_data": [
+                   {"name": "Tập 01", "slug": "tap-01"}, {"name": "Tập 40", "slug": "tap-40"}, {"name": "Tập 42", "slug": "tap-42"},
+                   {"name": "Tập 80", "slug": "tap-80"}]}]}
+                """);
+
+        MovieDetail detail = provider.detail("sinh-tu").orElseThrow();
+
+        assertThat(detail.progress()).isEqualTo(new EpisodeProgress(80, 80, true));
+    }
+
 }

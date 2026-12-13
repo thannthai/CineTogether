@@ -81,7 +81,8 @@ public class KKPhimProvider implements MovieProvider {
                         KKPhimMapping.imageUrl(data.cdnImageDomain(), item.posterUrl()), item.year(),
                         item.category() == null ? List.of() : item.category().stream().map(Category::name).toList(),
                         KKPhimMapping.blankToNull(item.quality()), KKPhimMapping.blankToNull(item.lang()),
-                        KKPhimMapping.progress(item.episodeCurrent(), null, null),
+                        KKPhimMapping.progress(item.episodeCurrent(), null, null,
+                                item.lastEpisodes() == null ? List.of() : item.lastEpisodes().stream().map(KKPhimResponses.LastEpisode::name).toList()),
                         KKPhimMapping.ratingCount(item.imdb(), item.tmdb())))
                 .toList();
         boolean hasNext = data.params() != null && data.params().pagination() != null
@@ -122,7 +123,8 @@ public class KKPhimProvider implements MovieProvider {
                 movie.category() == null ? List.of() : movie.category().stream().map(Category::name).toList(),
                 List.copyOf(episodes.values()), movie.year(), KKPhimMapping.blankToNull(movie.quality()),
                 KKPhimMapping.blankToNull(movie.lang()), KKPhimMapping.blankToNull(movie.time()),
-                KKPhimMapping.progress(movie.episodeCurrent(), movie.episodeTotal(), movie.status()), movie.view(),
+                KKPhimMapping.progress(movie.episodeCurrent(), movie.episodeTotal(), movie.status(),
+                        episodes.values().stream().map(Episode::title).toList()), movie.view(),
                 KKPhimMapping.names(movie.actor()), KKPhimMapping.names(movie.director()),
                 KKPhimMapping.trailerUrl(movie.trailerUrl())));
     }

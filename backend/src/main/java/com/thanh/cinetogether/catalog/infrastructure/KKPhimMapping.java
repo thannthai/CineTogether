@@ -2,6 +2,8 @@ package com.thanh.cinetogether.catalog.infrastructure;
 
 import java.net.URI;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -79,10 +81,20 @@ final class KKPhimMapping {
 
     private static final Pattern PROGRESS_FRACTION = Pattern.compile("(\\d+)\\s*/\\s*(\\d+)");
     private static final Pattern EPISODE_NUMBER = Pattern.compile("(?i)tập\\s*(\\d+)");
+    // No series has this many episodes: a number above it is a mistake of the provider (a year in a name, say).
+    private static final int MAX_EPISODE_NUMBER = 1000;
 
     // The provider says "Tập 8", "Hoàn Tất (8/8)" or "Full" in one text, the planned total and the status apart.
     // A label that says nothing about episodes (a trailer, "Đang cập nhật") gives no progress.
     static EpisodeProgress progress(String label, String total, String status) {
+        return progress(label, total, status, List.of());
+    }
+
+    // The label can be behind the episodes (Sinh Tử says "Tập 08" with its latest episode "Tập 80"): when the label is a bare episode number,
+    // the highest episode number in the names given (the provider's "last_episodes" for a list, the episodes of a detail) is trusted when it is
+    // higher. A fraction ("Hoàn Tất (8/8)") and "Full" are never changed. The names are not trusted blindly: one past the planned total, or
+    // absurdly high, or without a readable number, is ignored, so data that is right stays as it is.
+    static EpisodeProgress progress(String label, String total, String status, Collection<String> episodeNames) {
         String text = label == null ? "" : label.strip();
         String lower = text.toLowerCase(java.util.Locale.ROOT);
         if (lower.equals("full")) {
@@ -98,12 +110,35 @@ final class KKPhimMapping {
             planned = Integer.valueOf(fraction.group(2));
         } else if (number.find()) {
             current = Integer.valueOf(number.group(1));
+            int latest = latestEpisodeNumber(episodeNames);
+            if (latest > current && latest <= MAX_EPISODE_NUMBER && (planned == null || latest <= planned)) {
+                current = latest;
+            }
         }
         if (current == null) {
             return EpisodeProgress.NONE;
         }
         boolean completed = lower.contains("hoàn tất") || "completed".equalsIgnoreCase(status);
         return new EpisodeProgress(current, planned, completed);
+    }
+
+    // The highest number among names such as "Tập 80"; 0 when none has a readable number.
+    private static int latestEpisodeNumber(Collection<String> episodeNames) {
+        int latest = 0;
+        for (String name : episodeNames == null ? List.<String>of() : episodeNames) {
+            if (name == null) {
+                continue;
+            }
+            Matcher match = EPISODE_NUMBER.matcher(name);
+            if (match.find()) {
+                try {
+                    latest = Math.max(latest, Integer.parseInt(match.group(1)));
+                } catch (NumberFormatException e) {
+                    // Too big to be an episode number.
+                }
+            }
+        }
+        return latest;
     }
 
     private static Integer positiveNumber(String text) {

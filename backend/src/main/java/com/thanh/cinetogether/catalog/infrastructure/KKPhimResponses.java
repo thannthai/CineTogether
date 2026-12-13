@@ -25,7 +25,11 @@ final class KKPhimResponses {
     record Item(String name, @JsonProperty("origin_name") String originName, String slug, String type,
             @JsonProperty("poster_url") String posterUrl, Integer year, String quality, String lang,
             @JsonProperty("episode_current") String episodeCurrent, List<Category> category, Rating imdb,
-            Rating tmdb) {
+            Rating tmdb, @JsonProperty("last_episodes") List<LastEpisode> lastEpisodes) {
+    }
+
+    // The latest episode of a server, as the provider's list gives it.
+    record LastEpisode(String name) {
     }
 
     record Rating(@JsonProperty("vote_count") Integer voteCount) {
