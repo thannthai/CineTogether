@@ -44,7 +44,9 @@
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - 5 * 20px) / 6);
   gap: 20px;
-  margin-top: 18px;
+  margin-top: 12px;
+  /* The scroller clips what is outside it, so a card that lifts on hover needs room above it or its top border is cut. */
+  padding-top: 6px;
   padding-bottom: 8px;
   overflow-x: auto;
   scroll-snap-type: x proximity;

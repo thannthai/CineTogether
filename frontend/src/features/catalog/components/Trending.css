@@ -1,0 +1,16 @@
+/* "Phim Đang Thịnh Hành": the cards of the other rows, with the number of people who have seen the movie on the poster. */
+.trending-views {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}

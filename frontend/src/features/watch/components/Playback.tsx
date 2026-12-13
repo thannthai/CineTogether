@@ -7,6 +7,7 @@ import type { RoomControl } from '../lib/roomControl'
 import type { EpisodeNav } from './PlayerControls'
 import { playbackMessage } from '../lib/watchErrors'
 import type { ProgressTarget } from '../../progress'
+import type { ViewingTarget } from '../../viewing'
 
 type Props = {
   providerKey: string
@@ -17,7 +18,7 @@ type Props = {
   // Set inside a Watch Party room.
   room?: RoomControl
   // Continue watching: the movie to keep the place of and where to start (seconds).
-  tracking?: { target: ProgressTarget; startAt?: number }
+  tracking?: { target: ProgressTarget; viewing: ViewingTarget; startAt?: number }
 }
 
 function Message({ title, text, action }: { title: string; text: string; action?: { label: string; run: () => void } }) {

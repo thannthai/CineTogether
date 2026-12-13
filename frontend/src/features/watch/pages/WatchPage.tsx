@@ -122,6 +122,15 @@ export function WatchPage() {
                 posterUrl: current.posterUrl ?? null,
                 episodeTitle: several ? picked.episode.title : null,
               },
+              viewing: {
+                providerKey: current.providerKey,
+                movieId: current.movieId,
+                title: current.title,
+                originalTitle: current.originalTitle ?? null,
+                posterUrl: current.posterUrl ?? null,
+                releaseYear: current.releaseYear ?? null,
+                type: current.type,
+              },
               startAt: resumeSeconds(savedProgress, picked.episode.episodeId),
             }}
           />

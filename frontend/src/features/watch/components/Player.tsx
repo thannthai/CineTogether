@@ -7,6 +7,7 @@ import { SEEK_STEP, usePlayerState } from '../hooks/usePlayerState'
 import { useHls } from '../hooks/useHls'
 import { useVideoTaps } from '../hooks/useVideoTaps'
 import { useSaveProgress, type ProgressTarget } from '../../progress'
+import { useViewing, type ViewingTarget } from '../../viewing'
 
 const IDLE_MS = 2500
 
@@ -19,7 +20,7 @@ type Props = {
   // Set inside a Watch Party room: the room decides what plays, and only the Host can control it.
   room?: RoomControl
   // Watch Alone: the movie to keep the place of (continue watching), and where to start (seconds). Not used in a room.
-  tracking?: { target: ProgressTarget; startAt?: number }
+  tracking?: { target: ProgressTarget; viewing: ViewingTarget; startAt?: number }
 }
 
 export function Player({ url, poster, onFailure, episodeNav, room, tracking }: Props) {
@@ -32,6 +33,8 @@ export function Player({ url, poster, onFailure, episodeNav, room, tracking }: P
   const { state, container, video } = player
   useHls(video, url, { onFailure, onNative: () => setNative(true) }, tracking?.startAt)
   useSaveProgress(video, room ? undefined : tracking?.target)
+  // The same movie, told another way: how long the video really plays (watch time, streaks, the people who have seen the movie).
+  useViewing(video, room ? undefined : tracking?.viewing)
 
   // In a room the Host's controls move the video at once and tell the room; a viewer's play, pause and seek do nothing.
   const seekTimer = useRef(0)

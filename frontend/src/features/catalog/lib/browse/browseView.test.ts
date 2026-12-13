@@ -29,8 +29,25 @@ describe('browseTitle', () => {
     expect(browseTitle({ country: 'han-quoc' })).toBe('Hàn Quốc')
   })
 
-  it('joins combined filters and puts a search first', () => {
-    expect(browseTitle({ type: 'MOVIE', genre: 'hanh-dong' })).toBe('Phim lẻ · Hành Động')
+  // The other filters are shown as chips under the title: the title names the page, it does not list the filters.
+  it('does not add the genre, the countries or the year to the name of a type or a list', () => {
+    expect(browseTitle({ type: 'MOVIE', genre: 'hanh-dong' })).toBe('Phim lẻ')
+    expect(browseTitle({ type: 'MOVIE', genre: 'bi-an', country: 'ba-lan,phap', year: 2023 })).toBe('Phim lẻ')
+    expect(browseTitle({ list: 'CINEMA', year: 2026 })).toBe('Phim chiếu rạp')
+    expect(browseTitle({ list: 'ANIME', country: 'nhat-ban' })).toBe('Anime')
+  })
+
+  it('names the page after the genre, else the countries, when there is no type or list', () => {
+    expect(browseTitle({ genre: 'gia-dinh', year: 2026 })).toBe('Gia Đình')
+    expect(browseTitle({ genre: 'hanh-dong', country: 'han-quoc' })).toBe('Hành Động')
+    expect(browseTitle({ country: 'han-quoc,nhat-ban', year: 2026 })).toBe('Hàn Quốc, Nhật Bản')
+  })
+
+  it('keeps the default name when only a year is chosen', () => {
+    expect(browseTitle({ year: 2026 })).toBe('Phim mới cập nhật')
+  })
+
+  it('puts a search first', () => {
     expect(browseTitle({ q: 'dune', genre: 'hanh-dong' })).toBe('Kết quả cho “dune”')
   })
 
@@ -73,7 +90,7 @@ describe('pageWindow', () => {
 describe('several countries', () => {
   it('lists their readable names in the title', () => {
     expect(browseTitle({ country: 'han-quoc,trung-quoc' })).toBe('Hàn Quốc, Trung Quốc')
-    expect(browseTitle({ type: 'SERIES', country: 'han-quoc,khong-co' })).toBe('Phim bộ · Hàn Quốc, khong-co')
+    expect(browseTitle({ country: 'han-quoc,khong-co' })).toBe('Hàn Quốc, khong-co')
   })
 
   it('counts each country as a filter, like the chips that are shown', () => {
@@ -82,13 +99,13 @@ describe('several countries', () => {
 })
 
 describe('the cinema list', () => {
-  it('names the page and combines with the other filters', () => {
+  it('names the page, whatever the other filters are', () => {
     expect(browseTitle({ list: 'CINEMA' })).toBe('Phim chiếu rạp')
-    expect(browseTitle({ list: 'CINEMA', country: 'han-quoc' })).toBe('Phim chiếu rạp · Hàn Quốc')
+    expect(browseTitle({ list: 'CINEMA', country: 'han-quoc' })).toBe('Phim chiếu rạp')
   })
 
   it('names the anime list too', () => {
-    expect(browseTitle({ list: 'ANIME', country: 'nhat-ban' })).toBe('Anime · Nhật Bản')
+    expect(browseTitle({ list: 'ANIME', country: 'nhat-ban' })).toBe('Anime')
   })
 
   it('wins over the type, as it does in the API', () => {
@@ -98,9 +115,9 @@ describe('the cinema list', () => {
 })
 
 describe('the year', () => {
-  it('ends the title and counts as a filter', () => {
-    expect(browseTitle({ year: 2026 })).toBe('2026')
-    expect(browseTitle({ type: 'SERIES', country: 'han-quoc', year: 2025 })).toBe('Phim bộ · Hàn Quốc · 2025')
+  it('is not in the title, but counts as a filter', () => {
+    expect(browseTitle({ year: 2026 })).toBe('Phim mới cập nhật')
+    expect(browseTitle({ type: 'SERIES', country: 'han-quoc', year: 2025 })).toBe('Phim bộ')
     expect(activeFilterCount({ type: 'SERIES', year: 2026 })).toBe(2)
   })
 })

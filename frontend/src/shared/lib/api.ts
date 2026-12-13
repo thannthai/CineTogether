@@ -48,8 +48,8 @@ export const apiPatchAuth = <T>(path: string, body: unknown, signal?: AbortSigna
   request<T>('PATCH', path, { body, signal, auth: true })
 
 // An empty body is allowed: the user in the token is always the one acting, so many calls need nothing else.
-export const apiPostAuth = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
-  request<T>('POST', path, { body, signal, auth: true })
+export const apiPostAuth = <T>(path: string, body?: unknown, signal?: AbortSignal, keepalive?: boolean) =>
+  request<T>('POST', path, { body, signal, auth: true, keepalive })
 
 export const apiPutAuth = <T>(path: string, body: unknown, { signal, keepalive }: { signal?: AbortSignal; keepalive?: boolean } = {}) =>
   request<T>('PUT', path, { body, signal, auth: true, keepalive })

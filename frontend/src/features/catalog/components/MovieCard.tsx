@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { differentTitle } from '../lib/movie/movieLabels'
@@ -7,7 +8,8 @@ import { MovieTags } from './MovieTags'
 import { MoviePreview } from './MoviePreview'
 import { useHoverPreview } from '../hooks/useHoverPreview'
 
-export function MovieCard({ movie }: { movie: MovieSummary }) {
+// `badge` is shown on the poster (the people who have seen it, in the list of the most watched).
+export function MovieCard({ movie, badge }: { movie: MovieSummary; badge?: ReactNode }) {
   const preview = useHoverPreview()
   return (
     <>
@@ -36,6 +38,7 @@ export function MovieCard({ movie }: { movie: MovieSummary }) {
             type={movie.type}
           />
           <MovieTags className="poster-progress" part="progress" progress={movie.progress} type={movie.type} />
+          {badge}
         </div>
         {movie.releaseYear ? <p className="card-year">{movie.releaseYear}</p> : null}
         <h3>{movie.title}</h3>

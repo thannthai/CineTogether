@@ -6,17 +6,16 @@ export const LIST_NAMES = { CINEMA: 'Phim chiếu rạp', ANIME: 'Anime' } as co
 
 const nameOf = (list: FilterOption[], slug: string) => list.find((o) => o.slug === slug)?.name ?? slug
 
-// The heading of the browse page for the current filters.
-export function browseTitle({ type, list, genre, country, year, q }: BrowseFilters): string {
+// The heading of the browse page: it names the page and does not list the filters, which are shown as chips under it. A type or a list
+// gives the name; without one, the genre, else the countries.
+export function browseTitle({ type, list, genre, country, q }: BrowseFilters): string {
   if (q) return `Kết quả cho “${q}”`
+  if (list) return LIST_NAMES[list]
+  if (type) return type === 'MOVIE' ? 'Phim lẻ' : 'Phim bộ'
+  if (genre) return nameOf(GENRES, genre)
   const countries = parseCountries(country)
-  const parts = [
-    list ? LIST_NAMES[list] : type === 'MOVIE' ? 'Phim lẻ' : type === 'SERIES' ? 'Phim bộ' : null,
-    genre ? nameOf(GENRES, genre) : null,
-    countries.length > 0 ? countries.map((slug) => nameOf(COUNTRIES, slug)).join(', ') : null,
-    year ? String(year) : null,
-  ].filter((part): part is string => part !== null)
-  return parts.length > 0 ? parts.join(' · ') : 'Phim mới cập nhật'
+  if (countries.length > 0) return countries.map((slug) => nameOf(COUNTRIES, slug)).join(', ')
+  return 'Phim mới cập nhật'
 }
 
 // Each selected country counts, like the chips shown for the active filters.
