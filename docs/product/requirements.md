@@ -51,8 +51,13 @@ Screen sharing, microphone, camera, and advanced movie management are outside th
 - **FR-MOV-03:** Users can select available episodes.
 - **FR-MOV-04:** The player supports Play, Pause, Seek, Volume, and Fullscreen.
 - **FR-MOV-05:** Movie metadata and playback sources are obtained through a supported movie provider.
+- **FR-MOV-06:** Continue watching (added 2026-12-13): the position of an unfinished movie or episode is saved for the signed-in user, so
+  the movie can be resumed at that position on any device, and the home page lists the movies the user has not finished ("Xem tiếp"), the
+  most recently watched first. One entry is kept per movie (the last episode watched); a movie watched to its end leaves the list; the user can
+  remove an entry; at most 50 movies are kept per user. The position is not recorded inside a Watch Party room, where the Host's playback
+  decides the position.
 
-Watchlist, watch history, continue watching, and recommendations are outside the MVP.
+Watchlist, a full watch history, and recommendations are outside the MVP.
 
 ### 3.3. Watch Party — Room Management
 
@@ -315,7 +320,7 @@ Unauthorized users and removed participants cannot perform protected room operat
 - Public room search, filtering, ranking, and moderation tooling beyond Host kick, including Ban.
 - Screen sharing and Presenter roles.
 - Microphone and camera communication.
-- Watchlist, watch history, and continue watching.
+- Watchlist and a full watch history (continue watching is in scope: FR-MOV-06).
 - Advanced recommendations.
 - Permanent chat history.
 - Advanced community moderation.

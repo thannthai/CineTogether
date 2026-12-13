@@ -14,7 +14,7 @@ in [Product Requirements](../product/requirements.md) and [Watch Party Design](w
 
 ### 1.1. Database Entities
 
-The MVP uses five tables:
+The MVP uses five tables for the rooms and one for continue watching (added 2026-12-13, migration `V2`):
 
 | Entity                 | Responsibility                                                 |
 |------------------------|----------------------------------------------------------------|
@@ -23,6 +23,7 @@ The MVP uses five tables:
 | `room_memberships`     | Room participation, membership status, and connection tracking |
 | `room_playback_states` | Authoritative shared playback state                            |
 | `room_chat_messages`   | Temporary room chat messages                                   |
+| `watch_progress`       | How far each user got in each unfinished movie (FR-MOV-06)     |
 
 ### 1.2. Design Decisions
 
@@ -298,6 +299,38 @@ Stores temporary text messages exchanged within a Watch Party.
 - Temporary messages must be deleted within the retention deadline defined in Product Requirements.
 
 The number of messages stored during an active room is not restricted to 50; this is only the retrieval limit.
+
+### 3.6. `watch_progress`
+
+Continue watching (FR-MOV-06): one row per user and movie, holding the last episode watched and the position in it.
+
+| Column                | Type          | Nullable | Description                                              |
+|-----------------------|---------------|----------|----------------------------------------------------------|
+| `user_id`             | UUID          | No       | Owner (`app_users.id`)                                   |
+| `provider_key`        | VARCHAR(50)   | No       | Movie provider                                           |
+| `movie_external_id`   | VARCHAR(255)  | No       | Movie at the provider                                    |
+| `episode_external_id` | VARCHAR(255)  | No       | Last episode watched                                     |
+| `position_ms`         | BIGINT        | No       | Position in that episode                                 |
+| `duration_ms`         | BIGINT        | No       | Duration of that episode                                 |
+| `title`               | VARCHAR(300)  | No       | Movie title, kept so the list needs no provider call     |
+| `original_title`      | VARCHAR(300)  | Yes      | Original title                                           |
+| `poster_url`          | VARCHAR(1000) | Yes      | Poster (an https link)                                   |
+| `episode_title`       | VARCHAR(200)  | Yes      | Episode label, for a series                              |
+| `updated_at`          | TIMESTAMPTZ   | No       | When it was last saved; the list is ordered by it        |
+
+**Constraints and indexes**
+
+- Primary key: `(user_id, provider_key, movie_external_id)`.
+- Foreign key: `user_id` → `app_users.id`, `ON DELETE CASCADE`.
+- `duration_ms > 0`; `0 <= position_ms <= duration_ms`; `title` not blank.
+- Index `(user_id, updated_at DESC)` for the list.
+
+**Design Notes**
+
+- Saving is `INSERT ... ON CONFLICT DO UPDATE`, one atomic statement (no read before the write), so concurrent saves of one movie leave one row.
+- A movie watched to its end (95 %) has its row deleted; the first 30 seconds are not saved. These rules are in the application, not in the schema.
+- After each save the user's rows beyond the newest 50 are deleted.
+- The row is private to its user: every statement names `user_id`. No other module reads it.
 
 ## 4. Constraints & Indexes
 

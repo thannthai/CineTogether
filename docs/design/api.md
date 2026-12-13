@@ -22,7 +22,7 @@ in [Database Design](database.md).
 
 Clients never submit their identity, Host role, server timestamps, or playback version as writable values.
 
-**Out of scope:** public-room search, ranking, and moderation tools, watchlists, history, recommendations, permanent
+**Out of scope:** public-room search, ranking, and moderation tools, watchlists, a full watch history, recommendations, permanent
 chat, media uploads, transcoding, microphone, camera, screen sharing, and custom authentication endpoints.
 
 Public Room Discovery and Preview are part of the MVP (§2.4).
@@ -118,6 +118,7 @@ Core error codes:
 - `STALE_PLAYBACK_VERSION`
 - `MOVIE_NOT_FOUND`
 - `PROVIDER_UNAVAILABLE`
+- `PROGRESS_NOT_FOUND` (`404`: no saved progress for that movie; added 2026-12-13)
 - `SERVICE_UNAVAILABLE` (`503`: the database did not answer in time; the cause is never sent; added 2026-12-13)
 - `RATE_LIMITED`
 - `AUTH_FAILED` (WebSocket `AUTH` rejected)
@@ -128,7 +129,7 @@ The frontend maps error codes to user-facing Vietnamese messages.
 A `401` always has the same body, whatever the reason (missing, malformed, expired, or wrongly signed token), so it does
 not reveal why a token was rejected. The reason is in the standard `WWW-Authenticate: Bearer error="invalid_token"`
 header. Implemented so far: `UNAUTHENTICATED`, `VALIDATION_ERROR`, `MOVIE_NOT_FOUND`, `PROVIDER_UNAVAILABLE`, `INVALID_SELECTION`,
-`INVALID_INVITE`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_ENDED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY`, `INVALID_TARGET` and `SERVICE_UNAVAILABLE`. Not implemented
+`INVALID_INVITE`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_ENDED`, `MEMBERSHIP_REQUIRED`, `HOST_ONLY`, `INVALID_TARGET`, `SERVICE_UNAVAILABLE` and `PROGRESS_NOT_FOUND`. Not implemented
 yet: `MEMBER_REMOVED` and the generic `FORBIDDEN`, which is used only if no more specific code applies. The WebSocket also uses
 `STALE_PLAYBACK_VERSION`, `AUTH_FAILED` and `RATE_LIMITED` (see §3.4).
 
@@ -772,6 +773,53 @@ Both endpoints are read-only and take no room lock.
 
 **Moderation limitation.** Kick behaves identically for both visibilities (§2.3 G). A kicked user may Join again by
 invitation code, or by `roomId` for a `PUBLIC` room, while the room is joinable. Ban is outside the MVP.
+
+### 2.5. Continue Watching
+
+Added 2026-12-13 (FR-MOV-06). The position of a movie the signed-in user has not finished. Every endpoint needs a token and works on the
+caller's own entries only: the user is always the token's subject, never a field of the request, and one user never sees or removes another's
+entries. One entry is kept per movie (`providerKey` and `movieId`): the last episode watched. At most 50 movies are kept per user; the oldest
+are removed when a new one is saved. Not used inside a Watch Party room.
+
+| Method   | Endpoint                                         | Access        | Purpose                                         |
+|----------|--------------------------------------------------|---------------|-------------------------------------------------|
+| `PUT`    | `/me/watch-progress`                             | Authenticated | Save where the user is in a movie               |
+| `GET`    | `/me/watch-progress?limit=`                      | Authenticated | The "continue watching" list, newest first      |
+| `GET`    | `/me/watch-progress/{providerKey}/{movieId}`     | Authenticated | Where the user stopped in one movie             |
+| `DELETE` | `/me/watch-progress/{providerKey}/{movieId}`     | Authenticated | Remove the movie from the list                  |
+
+**A. Save.** Body (every field but the last three is required):
+
+```json
+{
+  "providerKey": "kkphim", "movieId": "ao-ashi", "episodeId": "tap-2",
+  "positionMs": 183000, "durationMs": 1500000,
+  "title": "Ao Ashi: Tân Binh Sân Cỏ (Phần 2)", "originalTitle": "Aoashi (Season 2)",
+  "posterUrl": "https://img.example/ao-ashi.jpg", "episodeTitle": "Tập 2"
+}
+```
+
+The title, the original title, the poster and the episode title are kept with the position so that the list needs no call to the movie
+provider. Rules: `durationMs` is 1 millisecond to 24 hours; `positionMs` is not negative and at most 5 seconds past `durationMs` (a position
+a little past the end is pulled back to the end); the ids are at most 50 (`providerKey`) and 255 characters; `title` at most 300, `originalTitle`
+300, `episodeTitle` 200, counted in characters; no control characters; `posterUrl` at most 1000 characters and an `https` link. A breach is
+`400 VALIDATION_ERROR`. The answer is `200 {"outcome": "SAVED" | "IGNORED" | "FINISHED"}`:
+
+- `IGNORED`: the position is before the first 30 seconds, which is not worth remembering; nothing changes (an entry saved earlier stays).
+- `FINISHED`: the position is at least 95 % of the duration, so the movie counts as watched: its entry is removed.
+- `SAVED`: the entry is created or replaced (another episode of the same movie replaces it).
+
+The save is one atomic statement, so saves of the same movie that arrive together (a timer and the closing of the page, two devices) leave
+one entry and none fails; the last one wins. The client saves while the movie plays (every 10 seconds), when it pauses or ends, and when the
+page is hidden or closed.
+
+**B. List.** `200 {"items": [...]}` with up to `limit` entries (default 12, 1 to 50; anything else is `400 VALIDATION_ERROR`), the most
+recently saved first. Each item: `providerKey`, `movieId`, `episodeId`, `episodeTitle` (or `null`), `positionMs`, `durationMs`, `title`,
+`originalTitle` (or `null`), `posterUrl` (or `null`), `updatedAt`.
+
+**C. One movie.** `200` with the same item, or `404 PROGRESS_NOT_FOUND` when the user has not started the movie or has finished it.
+
+**D. Remove.** `204`, also when there was nothing to remove.
 
 ## 3. WebSocket Contract
 
