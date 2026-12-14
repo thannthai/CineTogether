@@ -130,19 +130,63 @@ final class LoadEnvironment {
             server.destroyForcibly();
             server.waitFor(20, TimeUnit.SECONDS);
         }
+        if (inDocker()) {
+            // The client process above is only the `docker run` command: the container itself has to be killed.
+            runQuietly("docker", "kill", CONTAINER);
+        }
+    }
+
+    // With -Dload.server.docker=true the server runs in a container whose CPU and memory are limited like a small hosting plan
+    // (-Dload.server.docker.cpus=0.1 and .memory=512m, the free plan of Render), to see how the application behaves there instead of on a
+    // developer machine. The JVM is told to size itself from the container (MaxRAMPercentage), as the Dockerfile does.
+    private static final String CONTAINER = "cinetogether-load-server";
+
+    private static boolean inDocker() {
+        return Boolean.getBoolean("load.server.docker");
+    }
+
+    private static void runQuietly(String... command) {
+        try {
+            new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor(30, TimeUnit.SECONDS);
+        } catch (IOException | InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private List<String> dockerCommand(List<String> javaArgs) {
+        Path gradleHome = Path.of(System.getProperty("user.home"), ".gradle");
+        Path buildDir = Path.of("build").toAbsolutePath();
+        List<String> command = new ArrayList<>(List.of("docker", "run", "--rm", "--name", CONTAINER,
+                // Starting from the classpath of a build, over a folder shared with the host, takes far longer at a tenth of a processor than the
+                // packaged jar does on the hosting plan: it starts with more (startup.cpus) and is cut down to the plan's once it is healthy.
+                "--cpus=" + System.getProperty("load.server.docker.startup.cpus", "2"),
+                "--memory=" + System.getProperty("load.server.docker.memory", "512m"),
+                "-p", port + ":" + port,
+                // The classpath of this test run is used as it is: the same paths are made visible inside the container.
+                "-v", buildDir + ":" + buildDir + ":ro", "-v", gradleHome + ":" + gradleHome + ":ro",
+                "-e", "SUPABASE_URL=https://load-test.invalid",
+                // The JVM settings of the container (-Dload.server.docker.jvm="..."): the default is what the Dockerfile gives it today.
+                "-e", "JAVA_TOOL_OPTIONS=" + System.getProperty("load.server.docker.jvm", "-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"),
+                "eclipse-temurin:21-jre", "java"));
+        command.addAll(javaArgs);
+        return command;
     }
 
     void startServer() throws Exception {
         List<String> command = new ArrayList<>();
-        command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-        command.add("-Xmx" + System.getProperty("load.server.heap", "384") + "m");
-        command.add("-XX:ActiveProcessorCount=" + System.getProperty("load.server.cpus", "2"));
-        command.add("-XX:+ExitOnOutOfMemoryError");
+        if (!inDocker()) {
+            command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+            command.add("-Xmx" + System.getProperty("load.server.heap", "384") + "m");
+            command.add("-XX:ActiveProcessorCount=" + System.getProperty("load.server.cpus", "2"));
+            command.add("-XX:+ExitOnOutOfMemoryError");
+        }
         command.add("-cp");
         command.add(System.getProperty("java.class.path"));
         command.add(LoadServer.class.getName());
         command.add("--server.port=" + port);
-        command.add("--spring.datasource.url=" + postgres.getJdbcUrl());
+        // From inside a container the machine running the tests is host.docker.internal.
+        String hostName = inDocker() ? "host.docker.internal" : "localhost";
+        command.add("--spring.datasource.url=" + (inDocker() ? postgres.getJdbcUrl().replaceFirst("//[^:/]+:", "//host.docker.internal:") : postgres.getJdbcUrl()));
         command.add("--spring.datasource.username=" + postgres.getUsername());
         command.add("--spring.datasource.password=" + postgres.getPassword());
         command.add("--spring.datasource.hikari.maximum-pool-size=" + System.getProperty("load.pool", "5"));
@@ -152,16 +196,30 @@ final class LoadEnvironment {
         command.add("--app.websocket.max-pending-per-address=1000000");
         command.add("--app.rate-limit.rooms.create.max-requests=1000000");
         command.add("--app.rate-limit.rooms.entry.max-requests=1000000");
-        command.add("--app.catalog.kkphim.base-url=http://localhost:" + provider.getAddress().getPort());
+        command.add("--app.catalog.kkphim.base-url=http://" + hostName + ":" + provider.getAddress().getPort());
+        // More settings of the application, separated by spaces (-Dload.server.args="--server.tomcat.threads.max=50").
+        for (String extra : System.getProperty("load.server.args", "").split("\\s+")) {
+            if (!extra.isBlank()) {
+                command.add(extra);
+            }
+        }
         command.add("--logging.level.root=WARN");
         command.add("--logging.level.com.thanh.cinetogether=INFO");
         File logDir = new File("build/load-logs");
         logDir.mkdirs();
         File log = new File(logDir, "server.log");
+        if (inDocker()) {
+            runQuietly("docker", "rm", "-f", CONTAINER);
+            command = dockerCommand(command);
+        }
         ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(log));
         builder.environment().put("SUPABASE_URL", "https://load-test.invalid");
         server = builder.start();
         waitUntilHealthy(log);
+        if (inDocker()) {
+            String cpus = System.getProperty("load.server.docker.cpus", "0.1");
+            runQuietly("docker", "update", "--cpus=" + cpus, CONTAINER);
+        }
     }
 
     // ---- start and stop ----
@@ -193,7 +251,8 @@ final class LoadEnvironment {
     }
 
     private void startProvider() throws IOException {
-        provider = HttpServer.create(new java.net.InetSocketAddress("localhost", 0), 0);
+        // Reachable from a container too when the server runs in one.
+        provider = inDocker() ? HttpServer.create(new java.net.InetSocketAddress(0), 0) : HttpServer.create(new java.net.InetSocketAddress("localhost", 0), 0);
         provider.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         provider.createContext("/", exchange -> {
             try {
@@ -211,7 +270,8 @@ final class LoadEnvironment {
     }
 
     private void waitUntilHealthy(File log) throws Exception {
-        long deadline = System.nanoTime() + Duration.ofSeconds(150).toNanos();
+        // A server with a tenth of a processor needs minutes to start (the free plan of Render measured about 143 s).
+        long deadline = System.nanoTime() + Duration.ofSeconds(Long.getLong("load.server.startup.seconds", inDocker() ? 600L : 150L)).toNanos();
         while (System.nanoTime() < deadline) {
             if (!server.isAlive()) {
                 throw new IllegalStateException("The load server stopped while starting; see " + log);
@@ -256,6 +316,9 @@ final class LoadEnvironment {
         }
         if (server != null) {
             server.destroyForcibly();
+        }
+        if (inDocker()) {
+            runQuietly("docker", "kill", CONTAINER);
         }
         if (provider != null) {
             provider.stop(0);

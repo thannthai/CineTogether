@@ -2,11 +2,11 @@
 
 ## Current Phase
 
-Watch Party. The backend (rooms, public rooms, WebSocket and synchronized playback, chat, sweeper, the pause rule) and the frontend wired to it (phases 1 to 5 of
-`watch-party-plan.md`) are implemented and tested; the checks that need two real people in one room are still to be done by hand, so the Watch Party milestone
-boxes below stay unchecked. Phase 6 is under way (2026-12-13, plan in `watch-party-plan.md`): the multi-client tests, the load tests and the code of 6.3a and 6.3b are done; what is left needs the user (the two-person checks, deploy, the Render health check setting, acceptance on the deployed site). Phase 7 (camera and microphone through LiveKit Cloud) is coded and tested (2026-12-13, see below); its checks with real devices are still to be done by hand.
-Watch Alone is feature complete (2026-11-27) and deployed (2026-11-28, see "Deployment and polish"); the Authentication and Movie Catalog & Watch Alone milestone boxes stay
-unchecked until the manual checks under "Still to check" are done.
+Watch Party and its extras are implemented and tested (backend 981 and frontend 272 tests on 2026-12-14): rooms, public rooms, WebSocket and synchronized playback, chat, the sweeper, the pause rule, camera and
+microphone through LiveKit (phase 7, 2026-12-13), and the hardening from the audit of 2026-12-14 (details further down). What is left needs the user: put the three `LIVEKIT_*` variables on Render, push and deploy (the first deploy applies the migrations `V2` to `V4`), and the
+manual checks with several real people on the deployed site: two people in one room, kick and transfer, losing the network, a restart with rooms open, sound and the call's end cases, phones and Safari; plus the checks of the 7.4 list in `watch-party-plan.md`. The Watch Party milestone boxes below stay
+unchecked until they are done. Watch Alone is feature complete (2026-11-27) and deployed (2026-11-28, see "Deployment and polish"); the Authentication and Movie Catalog & Watch Alone milestone boxes stay unchecked until the manual checks under "Still to check" are done.
+Still open from the audit: two backend instances overlapping while deploying (to check on Render), and the load numbers on the real free plan (the container test of 2026-12-14 is a lower bound).
 
 ## Milestones
 
@@ -490,6 +490,20 @@ reservations, not at CONNECTED rows), so a Host could not be replaced and the ro
 another instance is never touched (this is why it is not a sweep of every CONNECTED row without a socket); it gives up after an hour and holds at most 10,000. Tests first and seen failing: `DetachRetriesTests` (5), `RoomSocketDetachFailureTests` (a real socket
 closing while the release fails); removing the remembering, the removal after success and the giving up each turned a test red (the first test of the giving up was too weak and was rewritten). A process that dies between the commit of an attach
 and its release is still left to the startup recovery. Not done from the audit: the overlap of two instances on deploy, the sizes for 512 MB, and the load test run (`loadTest`) with the new limits.
+
+Load test in a container sized like Render's free plan (2026-12-14, first attempt): `LoadEnvironment` can now run the server in a container with `-Dload.server.docker=true` (`docker run --cpus` and `--memory`, 0.1 CPU and 512 MB by default; it starts with 2 CPUs and is cut to 0.1 when healthy, because
+starting the application from a build classpath over a shared folder took more than 10 minutes at 0.1 CPU). Render's docs list the free web service as 0.1 CPU and 512 MB (their pricing page has one stray 256 MB); the dashboard of this service shows the free-service banner. Result of `JoinContentionLoadTest` there:
+**30 joins by one user at once and 300 people for the last seat were all unanswered within the 60 s the client waits** (statuses `{-1=30}` and `{-1=300}`; the same tests answer in 271 ms and 751 ms on the developer machine), and **the container memory sat at 512 of 512 MiB from about 40 s after
+the start and stayed there while idle** (not killed: `OOMKilled` false). The server log shows `Connection is not available, request timed out after 9 s (total=5, active=1, idle=4)`: the pool had free connections, so the waiting was for CPU, not for the database. Caveats: these were the first requests
+after the start (cold JVM, nothing warmed up), on a Mac where Docker runs in a virtual machine, with `--cpus=0.1` as a hard cap (Render's own sharing may differ), and the stats figure may include page cache. So it shows the direction (a cold free instance is very slow under a burst, and the memory limit leaves no room), not
+exact numbers. Next: warm the server first and measure again, and try JVM settings for a small container (C1 only, serial GC, smaller stacks and Tomcat thread pool, a lower `MaxRAMPercentage`); the deployed site must still be checked by hand.
+
+Small plan, second round (2026-12-14, one run of each setting, so noisy; same container as above, 0.1 CPU and 512 MB, `SmallPlanLoadTest`: 40 joins one after another from the first request, then 300 people for the last seat): with the Dockerfile's setting today (`MaxRAMPercentage=70`)
+the first three answers took 60 s (timeout), 50 s and 4.5 s, then about 1 to 1.7 s each (p50); the 300 for one seat gave 140 x 503, 157 x no answer in 60 s, 1 x 200, 2 x 409. With JVM settings for a small container (`MaxRAMPercentage=50 -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xss512k
+-XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m` and `server.tomcat.threads.max=50`) the first answers took 10 s, 0.4 s and 0.3 s, then about 0.8 to 1 s each; the 300 gave 257 x 503 (fast, from the 5 s pool and 2 s room-lock limits), 39 x 409, 2 x 200 (the second winner is not a bug: the first winner's 30 second
+reservation ran out while the contest was still being served, which took 30 s or more), 2 x no answer; the container memory (`docker stats`, which may include file cache of the mounted jars) was 482 MiB median and 512 at most with the old setting, 437 median and 506 at most with the new. Reading: at a tenth of a processor one
+request costs about a second, so such a server serves about one join a second and a burst of N takes about N seconds; the limits turn the excess into quick 503s instead of hanging (right), nobody gets a second seat, and the settings for a small container help the first minutes and the memory but do not change the order of magnitude. The numbers are a lower bound
+(a Mac, Docker in a virtual machine, a hard cap of 0.1 CPU, the database in the same machine), the real Render free plan is still to be checked by hand. These settings are now the default of the `Dockerfile` (`JAVA_TOOL_OPTIONS`, replaceable in Render's environment) and `server.tomcat.threads.max` is 50 (`TOMCAT_MAX_THREADS`).
 
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still

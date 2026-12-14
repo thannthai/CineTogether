@@ -316,7 +316,7 @@ clean copy of the repository with no `.env` (the Gradle test task supplies a pla
 depend on a developer's `.env`); the clean-copy run was not repeated for the later suites. The default `contextLoads()` test
 was removed: every full-application test already needs the same context.
 
-Verified 2026-12-13: 830 tests pass (`./gradlew test`; the load tests below are left out of it).
+Verified 2026-12-14: 981 tests pass (`./gradlew test`; the load tests below are left out of it).
 
 Run one class with `./gradlew test --tests 'com.thanh.cinetogether.config.BearerOnlySecurityTests'`.
 `BearerOnlySecurityTests` uses `@WebMvcTest` (no database, no Docker) with a mocked `JwtDecoder`;
@@ -389,6 +389,22 @@ connections, and drive it with real HTTP and WebSocket clients. Results are prin
 the server's log is `backend/build/load-logs/server.log`. Settings: `-Dload.server.heap` (MB), `-Dload.server.cpus`, `-Dload.pool`,
 `-Dload.rooms`, `-Dload.steady` (seconds), `-Dload.slow.seconds`, `-Dload.storm.rooms`, `-Dload.freeze.seconds`.
 The numbers are relative: clients, server and database share one machine with no network between them.
+
+**A server as small as the free plan of Render** (0.1 CPU, 512 MB): `-Dload.server.docker=true` runs the server in a container
+(`eclipse-temurin:21-jre`, pulled once) whose CPU and memory are limited like that plan (`-Dload.server.docker.cpus`, `.memory`; it starts
+with `-Dload.server.docker.startup.cpus=2` and is cut when healthy, because starting from a build classpath over a shared folder takes more
+than 10 minutes at 0.1 CPU). `-Dload.server.docker.jvm="..."` sets the JVM options and `-Dload.server.args="--x=y"` more settings of the
+application. `SmallPlanLoadTest` shows the answers from the first request on and then a contest for the last seat; watch the memory with
+`docker stats cinetogether-load-server`. Measured 2026-12-14 on a Mac (Docker in a virtual machine, so a lower bound): at that size one
+join costs about a second, a burst of N waits about N seconds and the excess is answered 503 quickly; the JVM options now in the `Dockerfile`
+cut the first minutes (10 s instead of 60 s for the first answers) and about 45 MiB of memory. Details in `progress.md`.
+
+## The container on a small plan
+
+The `Dockerfile` sets `JAVA_TOOL_OPTIONS` for a 0.1 CPU, 512 MB container (half of the memory for the heap, the C1 compiler only, the serial
+collector, small stacks) and the application limits the request threads to 50 (`TOMCAT_MAX_THREADS`). On a bigger plan replace them by setting
+`JAVA_TOOL_OPTIONS` (and `TOMCAT_MAX_THREADS`) in the service's environment. Render's docs list the free web service as 0.1 CPU and 512 MB and one
+instance only; it sleeps after 15 minutes without a request, which the uptime monitor prevents.
 
 ## Health checks
 

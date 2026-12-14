@@ -324,7 +324,8 @@ Only the current Host can change shared playback state.
 
 - **Play:** Record the current position and resume shared playback.
 - **Pause:** Calculate and store the current expected position, then pause.
-- **Seek:** Update the reference position to a valid target.
+- **Seek:** Update the reference position to a valid target: zero or more and at most 24 hours (`PlaybackState.MAX_POSITION_MS`), so the
+  position can never overflow however long a room plays.
 **Nobody at the remote.** When no connected Host holds the remote, a running playback stops where it had got to (a system `PAUSE`: the
 position is the expected one at that moment, the version goes up by one, and `PLAYBACK_UPDATED` is broadcast), so the room starts again
 together, from one point, when the Host (or the next Host) presses play. This applies when:
@@ -427,6 +428,10 @@ Operations affecting these invariants require appropriate concurrency control.
 | WebSocket event is missed                   | Recover from authoritative snapshot                          |
 | Leave, reconnect, transfer, and expiry race | Room lock serializes them; only one Host assignment commits  |
 | Backend restarts                            | Startup recovery reserves `CONNECTED` members for 30 seconds |
+| A connection closes while the database fails | The release is remembered in memory and tried again every 5 seconds (`DetachRetries`) until it works; only for connections this instance saw |
+| A room is held by others for long           | A caller waits at most 2 seconds for the room lock (`lock_timeout`), then gets 503; the small pool of connections is never held by one room |
+| One address or user floods the service      | Per address: sockets waiting for `AUTH` (20) and the public rooms; per user: creating a room, joining one, asking for a media token (429) |
+| A member's reservation runs out while in the call | `MemberExpired` takes them out of the room's call (LiveKit), like a kick or leaving does |
 
 ### 7.3. Recovery Approach
 

@@ -1,8 +1,8 @@
 # CineTogether
 
 CineTogether is a movie-watching web application built around one idea: films are better with other people. You can
-browse and watch movies on your own today, and the design extends this to private and public Watch Party rooms where
-people watch the same film in sync and talk while it plays.
+browse and watch movies on your own, or in private and public Watch Party rooms where people watch the same film in
+sync, chat, and see and hear each other while it plays.
 
 ## Features
 
@@ -15,11 +15,18 @@ people watch the same film in sync and talk while it plays.
 - A custom HLS player: seek, play/pause, volume, playback speed, picture-in-picture, full screen, keyboard shortcuts,
   next and previous episode, and remembered preferences.
 - Sign up, sign in and a profile name through Supabase Auth; light and dark themes.
+- Continue watching (the place where you stopped), the most watched movies, and your watch time and streaks.
 
-**Watch Together** (designed, see `docs/`)
+**Watch Together** (implemented; the checks that need several real people on the deployed site are still being done,
+see `docs/development/progress.md`)
 
-- Private rooms joined by invitation and public rooms discovered in a list; Host-controlled synchronized playback and
-  realtime chat. The Watch Together page in the app is a preview with sample rooms.
+- Private rooms joined by an invitation link or code, and public rooms discovered in a list (visitors can preview them
+  without an account). A room holds up to 6 people and lives at most 4 hours.
+- One Host controls the shared playback (play, pause, seek, change movie or episode); everybody else follows it. Host
+  transfer, removing a member, and automatic recovery when the Host or the server loses its connection.
+- Realtime chat with a short history, and camera and microphone for the people in the room, carried by LiveKit (an
+  SFU); each person turns their own on.
+- Everything is enforced on the backend: membership, the Host's authority, limits per address and per user.
 
 ## Tech Stack
 
@@ -28,17 +35,20 @@ people watch the same film in sync and talk while it plays.
 | Backend  | Java 21, Spring Boot 4, Spring Modulith (modular monolith), Spring Data JPA, Flyway      |
 | Database | PostgreSQL 17                                                                            |
 | Security | Spring Security as a resource server, Supabase Auth JWT (ES256), stateless Bearer tokens |
-| API      | REST with `application/problem+json` errors; native WebSocket planned for Watch Party    |
-| Frontend | React 19, TypeScript, Vite, React Router, hls.js                                         |
+| API      | REST with `application/problem+json` errors; native WebSocket for Watch Party            |
+| Media    | LiveKit Cloud (SFU) for camera and microphone; the backend only issues access tokens     |
+| Frontend | React 19, TypeScript, Vite, React Router, hls.js, livekit-client, supabase-js            |
+| Hosting  | Vercel (frontend), Render (backend, Docker), Supabase (database and authentication)      |
 | Tests    | JUnit and Testcontainers (real PostgreSQL) on the backend, Vitest on the frontend        |
 | Build    | Gradle Kotlin DSL, npm                                                                   |
 
 ## Architecture
 
 - **Backend** (`backend/`): a Spring Modulith application. The `identity` module owns user profiles; the `catalog`
-  module
-  reads movies, details and playback sources through a replaceable provider adapter, and the provider is never called
-  inside a database transaction. Module boundaries are verified by a test.
+  module reads movies, details and playback sources through a replaceable provider adapter, and the provider is never
+  called inside a database transaction; `watchprogress` and `viewing` keep continue watching and viewing statistics;
+  `watchparty` holds the rooms, the WebSocket and the shared playback. Every change to an existing room runs in one
+  short transaction that locks the room row first. Module boundaries are verified by a test.
 - **Frontend** (`frontend/`): feature-first structure (`features/catalog`, `watch`, `auth`, `party`), each with its own
   `api/`, `components/`, `hooks/`, `lib/` and `pages/`, and one stylesheet per component.
 - **Documentation** (`docs/`): product requirements, architecture, API and database design, the Watch Party design, and
@@ -63,6 +73,7 @@ The full, verified instructions are in `docs/development/setup.md`.
 ```bash
 (cd backend && ./gradlew test)      # needs Docker for the Testcontainers PostgreSQL
 (cd frontend && npm test)
+(cd backend && ./gradlew loadTest)  # load tests against a separate server process (a few minutes; see setup.md)
 ```
 
 ## Documentation

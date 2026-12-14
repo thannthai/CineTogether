@@ -110,6 +110,9 @@ server:
   # address the rate limit counts. The proxies that are trusted are listed under server.tomcat.remoteip below.
   forward-headers-strategy: native
   tomcat:
+    threads:
+      # The default is 200 request threads; with 0.1 CPU and 512 MB far fewer can work at once, and each thread costs memory (TOMCAT_MAX_THREADS to change it).
+      max: ${TOMCAT_MAX_THREADS:50}
     remoteip:
       # The proxies whose X-Forwarded-For is believed: the private network (the web server's default) and the addresses of Cloudflare, which
       # sits in front of Render (the connection comes from a Cloudflare address, and the header holds the real client). Without Cloudflare here

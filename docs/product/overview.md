@@ -1,7 +1,7 @@
 # CineTogether — Product Overview
 
-**Status:** Planning & Design  
-**Version:** 0.3
+**Status:** Implemented; manual checks with several people on the deployed site in progress (see `docs/development/progress.md`)  
+**Version:** 0.4
 
 ## 1. Introduction
 
@@ -49,7 +49,7 @@ The MVP serves individual viewers, private groups, and community viewers through
 
 Users can explore available movies and watch content through CineTogether's video player.
 
-Planned capabilities include:
+Capabilities of the Watch Party:
 
 - Browse and search movies.
 - View movie details, posters, and trailers.
@@ -73,7 +73,7 @@ Planned capabilities include:
 - Watch movies with synchronized playback.
 - Allow the Host to control shared Play, Pause, and Seek actions.
 - Communicate through real-time chat.
-- Support microphone and camera communication in a future phase.
+- Support microphone and camera communication, carried by a media server (LiveKit).
 - Manage room membership.
 - Handle disconnections and reconnections.
 
@@ -114,10 +114,7 @@ Detailed feature priorities, business rules, and MVP requirements will be define
 
 ## 8. Current Status
 
-CineTogether is currently in the **Planning & Design** phase.
-
-The initial Spring Boot backend project has been created, and the technology direction has been outlined.
-
-Product requirements, system architecture, database design, and implementation details are still being developed.
-
-Core application features have not been implemented yet.
+Watch Alone (browse, search, playback, continue watching, viewing statistics) and the Watch Party (private and public rooms,
+synchronized playback, chat, camera and microphone) are implemented on the backend and the frontend, and the application is
+deployed (Vercel, Render, Supabase). What is still being done is the manual checking with several real people on the deployed site
+and the tuning for the small free hosting plan. The state of each task is in `docs/development/progress.md`.
