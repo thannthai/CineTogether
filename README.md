@@ -1,5 +1,7 @@
 # CineTogether
 
+[![CI](https://github.com/thannthai/CineTogether/actions/workflows/ci.yml/badge.svg)](https://github.com/thannthai/CineTogether/actions/workflows/ci.yml)
+
 CineTogether is a movie-watching web application built around one idea: films are better with other people. You can
 browse and watch movies on your own, or in private and public Watch Party rooms where people watch the same film in
 sync, chat, and see and hear each other while it plays.
@@ -75,6 +77,9 @@ The full, verified instructions are in `docs/development/setup.md`.
 (cd frontend && npm test)
 (cd backend && ./gradlew loadTest)  # load tests against a separate server process (a few minutes; see setup.md)
 ```
+
+The same tests run on every push and pull request in GitHub Actions (`.github/workflows/ci.yml`): the backend tests, and the
+frontend lint, tests and build. The load tests are not part of it.
 
 ## Documentation
 

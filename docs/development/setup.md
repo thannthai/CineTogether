@@ -374,6 +374,16 @@ node -e 'const w=new WebSocket("ws://localhost:8099/ws/rooms/'$ROOM'");w.onopen=
 
 A successful `AUTH` needs a real Supabase access token (and a room in which that user holds a seat); this has not been tried by hand, only by the tests with a fake `JwtDecoder`.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request: the backend job (`./gradlew test` on JDK 21; the GitHub runner has
+Docker, so the Testcontainers PostgreSQL works) and the frontend job (`npm ci`, `npm run lint`, `npm test`, `npm run build`, with placeholder `VITE_*` values
+because nothing in the tests or the build contacts them). Neither needs a `.env` or a Supabase account. The load tests (tag `load`) are not run there. The
+workflow's commands were run on a clean copy of the repository (no `.env`, no `.env.local`) on 2026-12-14: the frontend passed, and of the 981 backend tests 972 passed and the 9 of
+`RoomsEndpointTests` failed once on `An error occurred while setting up the SSL connection` to the Testcontainers database (a Docker Desktop hiccup on that
+machine: another run hung on the same connection) and passed when that class was run again. The first real run is on GitHub; a failure of this kind there is a
+reason to run the job again before looking for a bug.
+
 ## Load tests
 
 ```bash
