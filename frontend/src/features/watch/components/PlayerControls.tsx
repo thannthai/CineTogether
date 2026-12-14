@@ -20,6 +20,8 @@ type Props = {
   episodeNav: EpisodeNav | null
   // A viewer in a Watch Party room: only the Host plays, pauses and seeks.
   locked?: boolean
+  // In a room the speed is fixed at 1x (it would drift from the room's position), so there is no speed button.
+  inRoom?: boolean
   onMenuChange: (open: boolean) => void
 }
 
@@ -38,6 +40,7 @@ export function PlayerControls({
   onToggleFullscreen,
   episodeNav,
   locked = false,
+  inRoom = false,
   onMenuChange,
 }: Props) {
   const [speedOpen, setSpeedOpen] = useState(false)
@@ -139,6 +142,7 @@ export function PlayerControls({
               </button>
             </>
           )}
+          {!inRoom && (
           <div className="speed" ref={speedRef}>
             <button
               className="ctl ctl-text"
@@ -169,6 +173,7 @@ export function PlayerControls({
               </ul>
             )}
           </div>
+          )}
           {canPip && (
             <button className="ctl" aria-label="Hình trong hình" aria-pressed={state.pip} onClick={onTogglePip}>
               <Icon name="pip" size={22} />

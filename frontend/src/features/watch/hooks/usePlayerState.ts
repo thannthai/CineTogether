@@ -35,7 +35,9 @@ const bufferedEnd = (video: HTMLVideoElement) => {
 
 // Owns the refs of the player's <video> and container, mirrors the video into React state and gives the
 // actions the controls need.
-export function usePlayerState(onEnded: () => void) {
+// In a Watch Party room the speed is always 1x (`inRoom`): the room's position runs at that pace for everybody, so a faster or slower video
+// would drift from it and be pulled back every second. The speed chosen for Watch Alone is left as it was.
+export function usePlayerState(onEnded: () => void, inRoom = false) {
   const video = useRef<HTMLVideoElement>(null)
   const container = useRef<HTMLDivElement>(null)
   // Always the latest callback, without making the listeners below start over when it changes.
@@ -61,8 +63,9 @@ export function usePlayerState(onEnded: () => void) {
     element.volume = prefs.volume
     element.muted = prefs.muted
     // Loading a stream resets the speed to the default one, so the default is set too.
-    element.defaultPlaybackRate = prefs.rate
-    element.playbackRate = prefs.rate
+    const rate = inRoom ? 1 : prefs.rate
+    element.defaultPlaybackRate = rate
+    element.playbackRate = rate
 
     const sync = () =>
       setState((previous) => ({
@@ -76,7 +79,7 @@ export function usePlayerState(onEnded: () => void) {
         rate: element.playbackRate,
       }))
     // A silence the room forced on the video (autoplay refused) is not the viewer's choice, so it is not remembered.
-    const remember = () => element.dataset.autoMuted !== '1' && savePrefs({ volume: element.volume, muted: element.muted, rate: element.playbackRate })
+    const remember = () => element.dataset.autoMuted !== '1' && savePrefs({ volume: element.volume, muted: element.muted, rate: inRoom ? prefs.rate : element.playbackRate })
     const setPip = (pip: boolean) => setState((previous) => ({ ...previous, pip }))
     const enterPip = () => setPip(true)
     const leavePip = () => setPip(false)
@@ -101,7 +104,7 @@ export function usePlayerState(onEnded: () => void) {
       element.removeEventListener('enterpictureinpicture', enterPip)
       element.removeEventListener('leavepictureinpicture', leavePip)
     }
-  }, [video])
+  }, [video, inRoom])
 
   useEffect(() => {
     const element = video.current

@@ -463,6 +463,11 @@ Vietnamese messages for denied or missing devices (`mediaErrors`, 6 tests). **No
 Render first), the free plan's limits. Known limits: a member whose reservation only lapsed is not removed from a running call until they disconnect or the room ends; a kicked person's old token works for up to 2 minutes; no
 device picker. Not recorded: media in the viewing statistics.
 
+No speed in a room (2026-12-14, frontend `npm test` 272, lint and build clean): the speed button is gone from the player in a Watch Party room, for the Host and the viewers alike, and the video always plays at 1x there
+(`usePlayerState(…, inRoom)`, `PlayerControls inRoom`). The room's position runs at 1x for everybody, so a video at another speed drifted from it and was pulled back every second; the speed saved for Watch Alone is neither used
+nor overwritten in a room. Not checked by eye yet. Sync check of the same day: the `[room-sync]` log of two real windows (12 commands) showed drift of at most 0.2 s on every command and no seek, so the "viewer a second or two behind"
+seen earlier was not reproduced; it may have come from the Firefox window (its WebRTC kept failing ICE and hopping between LiveKit regions). If it comes back, test two Chrome windows for a few minutes with `debug-room-sync` on.
+
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
 show; the theme cover cards pick a recently updated movie of this year, not the best known one.

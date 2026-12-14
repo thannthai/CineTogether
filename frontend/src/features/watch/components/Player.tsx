@@ -29,7 +29,7 @@ export function Player({ url, poster, onFailure, episodeNav, room, tracking }: P
   const [menuOpen, setMenuOpen] = useState(false)
   const idleTimer = useRef(0)
 
-  const player = usePlayerState(() => (room ? undefined : episodeNav?.next?.()))
+  const player = usePlayerState(() => (room ? undefined : episodeNav?.next?.()), room !== undefined)
   const { state, container, video } = player
   useHls(video, url, { onFailure, onNative: () => setNative(true) }, tracking?.startAt)
   useSaveProgress(video, room ? undefined : tracking?.target)
@@ -187,6 +187,7 @@ export function Player({ url, poster, onFailure, episodeNav, room, tracking }: P
           onToggleFullscreen={player.toggleFullscreen}
           episodeNav={room ? null : episodeNav}
           locked={room ? !room.canControl : false}
+          inRoom={room !== undefined}
           onMenuChange={setMenuOpen}
         />
       )}
