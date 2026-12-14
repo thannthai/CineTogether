@@ -74,6 +74,7 @@ tasks.withType<Test> {
     systemProperty("app.rate-limit.rooms.entry.max-requests", "100000")
     systemProperty("app.watch-party.sweeper.enabled", "false")
     systemProperty("app.watch-party.chat-cleanup.enabled", "false")
+    systemProperty("app.watch-party.detach-retry.enabled", "false")
     // A fixed media server setting, so a developer's backend/.env (which holds the real keys) never reaches a test. The address is never contacted.
     systemProperty("app.media.livekit.url", "wss://media.test.invalid")
     systemProperty("app.media.livekit.api-key", "test-key")

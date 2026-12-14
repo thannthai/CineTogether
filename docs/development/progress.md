@@ -484,6 +484,13 @@ Audit item 1, limits against overload (2026-12-14; backend `./gradlew test` run 
 first and seen failing (`RoomConnectionsPendingTests`, `RoomSocketPendingPerAddressTests`, `RoomOperationsLockTimeoutTests`, `RoomsRateLimitTests`); breaking each (per-address check, the lock timeout, its translation, the join limit) turned a test
 red. The tests and the load tests set the limits out of reach (`build.gradle.kts`, `LoadEnvironment`). Not done from the audit: the old-instance overlap on deploy, the zombie CONNECTED after a failed `detach`, and the sizes for 512 MB.
 
+Audit item 2, a failed release no longer leaves a member CONNECTED (2026-12-14): when a socket closed at a moment the database failed, `detach` was only logged, and nothing but a restart would ever turn that row back (the sweeper looks at
+reservations, not at CONNECTED rows), so a Host could not be replaced and the room ran for hours with nobody at the remote. `DetachRetries` (in `ws`) now remembers the failed release (user, room, connection) and a job every 5 seconds
+(`app.watch-party.detach-retry.interval`) tries again until it works; repeating is safe because the room releases a connection only while it is still the member's current one. It remembers only connections this instance saw, so a member of
+another instance is never touched (this is why it is not a sweep of every CONNECTED row without a socket); it gives up after an hour and holds at most 10,000. Tests first and seen failing: `DetachRetriesTests` (5), `RoomSocketDetachFailureTests` (a real socket
+closing while the release fails); removing the remembering, the removal after success and the giving up each turned a test red (the first test of the giving up was too weak and was rewritten). A process that dies between the commit of an attach
+and its release is still left to the startup recovery. Not done from the audit: the overlap of two instances on deploy, the sizes for 512 MB, and the load test run (`loadTest`) with the new limits.
+
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
 show; the theme cover cards pick a recently updated movie of this year, not the best known one.

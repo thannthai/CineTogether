@@ -69,8 +69,10 @@ class RoomSocketHandler extends TextWebSocketHandler {
     private final Clock clock;
     private final FixedWindowRateLimiter messageLimiter;
 
+    private final DetachRetries detachRetries;
+
     RoomSocketHandler(Rooms rooms, RoomChat chat, RoomConnections connections, SocketMessenger messenger, JwtDecoder jwtDecoder, JsonMapper json,
-                      WebSocketProperties properties, Clock clock) {
+                      WebSocketProperties properties, Clock clock, DetachRetries detachRetries) {
         this.rooms = rooms;
         this.chat = chat;
         this.connections = connections;
@@ -79,6 +81,7 @@ class RoomSocketHandler extends TextWebSocketHandler {
         this.json = json;
         this.properties = properties;
         this.clock = clock;
+        this.detachRetries = detachRetries;
         this.messageLimiter = new FixedWindowRateLimiter(properties.maxMessages(), properties.messageWindow());
     }
 
@@ -163,7 +166,9 @@ class RoomSocketHandler extends TextWebSocketHandler {
         try {
             rooms.detach(session.userId(), session.roomId(), session.connectionId());
         } catch (RuntimeException e) {
-            log.warn("Could not release the connection of a member of room {}", session.roomId(), e);
+            // The member must not stay CONNECTED for ever: the release is tried again until it works (DetachRetries).
+            log.warn("Could not release the connection of a member of room {}; it will be tried again", session.roomId(), e);
+            detachRetries.remember(session.userId(), session.roomId(), session.connectionId());
         }
     }
 
