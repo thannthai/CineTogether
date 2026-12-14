@@ -444,6 +444,10 @@ initially.
 
 ### 7.4. Locking & Coordination
 
+Waiting for the room lock is bounded: a caller that cannot get it within 2 seconds (`app.watch-party.lock-timeout`, set per transaction with
+`set_config('lock_timeout', ...)`) gets "the room is busy" (`503 SERVICE_UNAVAILABLE`, or the socket error of the same name), so one busy room
+cannot hold the few database connections that every other room needs.
+
 Every operation on an **existing** room that changes room, membership, Host, playback, or chat state — Join, attach,
 detach, Leave, Kick, Transfer, End, playback commands, chat acceptance, and timeout handlers — runs in one short
 transaction that first locks the `watch_rooms` row (`SELECT … FOR UPDATE`), then reads and writes that room's

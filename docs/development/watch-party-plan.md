@@ -310,8 +310,8 @@ signalling và glare; SFU nhận một luồng rồi phân phối, có TURN sẵ
 đụng media. Việc bạn đã làm: tạo project LiveKit (vùng EU Frankfurt), API key, ba biến `LIVEKIT_*` trong `backend/.env`.
 - [x] 7.0 Chốt phạm vi và sửa tài liệu: `requirements.md` (FR-MEDIA-01 đến 04, §2, §6, §7), `api.md` §2.3 I và mã `MEDIA_UNAVAILABLE`,
       `architecture.md`, `CLAUDE.md`, `setup.md`, `backend/.env.example`. Thêm `livekit-server` (backend) và `livekit-client` (frontend).
-- [x] 7.1 Backend: `POST /rooms/{roomId}/media-token` (`RoomMedia`, chạy trong khung khoá phòng như snapshot; người giữ chỗ ngồi của phòng ACTIVE mới được
-      token); token do `LiveKitMediaProvider` ký tại chỗ (HS256, sống 2 phút, chỉ vào đúng một phòng, chỉ gửi `camera` và `microphone`, không gửi data).
+- [x] 7.1 Backend: `POST /rooms/{roomId}/media-token` (`RoomMedia`, chạy trong khung khoá phòng như snapshot; thành viên đang CONNECTED của phòng ACTIVE mới được
+      token; người chỉ giữ chỗ chưa nối WebSocket nhận 403, sửa 2026-12-14); token do `LiveKitMediaProvider` ký tại chỗ (HS256, sống 2 phút, chỉ vào đúng một phòng, chỉ gửi `camera` và `microphone`, không gửi data).
       Test: `LiveKitMediaProviderTests` (claim, chữ ký, hạn 2 phút, gọi quản trị với máy chủ giả), `RoomMediaTests`, `RoomMediaUnavailableTests`,
       `RoomMediaEndpointTests`, hàng mới trong `RoomAccessRulesTests`. Test bắt được lỗi thật: SDK tính `ttl` bằng mili giây.
 - [x] 7.2 Backend: `MediaCleanup` nghe `MemberRemoved` (kick, rời) và `RoomEnded` sau commit, nhờ LiveKit đuổi người hoặc đóng phòng, trên luồng riêng,
@@ -320,8 +320,7 @@ signalling và glare; SFU nhận một luồng rồi phân phối, có TURN sẵ
       `NowPlayingBar`, ô người (`MemberTile`) hiện camera, biểu tượng tắt micro, viền khi đang nói, banner "Bật tiếng" khi trình duyệt chặn âm thanh.
 - [ ] 7.4 Kiểm bằng tay (cần bạn): hai đến ba thiết bị, khác mạng (điện thoại dùng 4G), bật tắt micro và camera, bị kick, rời phòng, phòng kết thúc,
       từ chối quyền, mở phòng ở hai tab cùng tài khoản. Đặt ba biến `LIVEKIT_*` trên Render trước khi deploy.
-- [ ] 7.5 Giới hạn đã biết: thành viên chỉ hết hạn giữ chỗ (không kick, không rời) chưa bị đuổi khỏi cuộc gọi đang diễn ra; token đã cấp cho người bị kick
-      còn dùng được trong tối đa 2 phút; chưa chọn thiết bị (mic/camera) và chưa có chất lượng thích ứng thủ công.
+- [ ] 7.5 Giới hạn đã biết: token đã cấp cho người bị kick còn dùng được trong tối đa 2 phút (thành viên hết hạn giữ chỗ đã bị đuổi khỏi cuộc gọi từ 2026-12-14); chưa chọn thiết bị (mic/camera) và chưa có chất lượng thích ứng thủ công.
 
 ## Ôn tập và phỏng vấn thử (xuyên suốt)
 

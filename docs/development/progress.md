@@ -460,7 +460,7 @@ project and put `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in `backe
 breaking the seat check, the removal on kick, or allowing screen share each turned tests red, and a test caught that the SDK counts `ttl` in milliseconds. Frontend: `useRoomMedia` (joins the call when the room opens, turns
 nothing on, `livekit-client` in its own lazy chunk of 613 kB), mic and camera buttons in the now-playing bar, camera video, muted mark and speaking ring on the tiles, an "enable sound" banner when the browser blocks audio,
 Vietnamese messages for denied or missing devices (`mediaErrors`, 6 tests). **Not checked:** anything with real devices (two or three browsers, other networks, phones), the deployed site (the three `LIVEKIT_*` variables must be set on
-Render first), the free plan's limits. Known limits: a member whose reservation only lapsed is not removed from a running call until they disconnect or the room ends; a kicked person's old token works for up to 2 minutes; no
+Render first), the free plan's limits. Known limits (the first one was fixed on 2026-12-14, see the audit fixes below): a member whose reservation only lapsed was not removed from a running call until they disconnected or the room ended; a kicked person's old token works for up to 2 minutes; no
 device picker. Not recorded: media in the viewing statistics.
 
 No speed in a room (2026-12-14, frontend `npm test` 272, lint and build clean): the speed button is gone from the player in a Watch Party room, for the Host and the viewers alike, and the video always plays at 1x there
