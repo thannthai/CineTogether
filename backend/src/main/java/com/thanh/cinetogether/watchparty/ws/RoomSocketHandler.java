@@ -35,6 +35,7 @@ import com.thanh.cinetogether.watchparty.domain.playback.StalePlaybackVersionExc
 import com.thanh.cinetogether.watchparty.domain.ratelimit.FixedWindowRateLimiter;
 import com.thanh.cinetogether.watchparty.domain.room.HostOnlyException;
 import com.thanh.cinetogether.watchparty.domain.room.MembershipRequiredException;
+import com.thanh.cinetogether.watchparty.domain.room.RoomBusyException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomNotFoundException;
 import com.thanh.cinetogether.watchparty.domain.room.SelectionCheckUnavailableException;
@@ -95,7 +96,7 @@ class RoomSocketHandler extends TextWebSocketHandler {
         socket.setBinaryMessageSizeLimit(sizeLimit);
         WebSocketSession safe = new ConcurrentWebSocketSessionDecorator(socket, SEND_TIME_LIMIT_MS, SEND_BUFFER_LIMIT_BYTES);
         ConnectionSession session = new ConnectionSession(safe, roomId, Instant.now(clock));
-        if (!connections.addPending(session, properties.maxPending())) {
+        if (!connections.addPending(session, properties.maxPending(), properties.maxPendingPerAddress())) {
             // 1008, a limit of the service; the newer 1013 is not understood by every WebSocket client.
             socket.close(CloseStatus.POLICY_VIOLATION.withReason("Too many connections waiting to authenticate"));
         }
@@ -324,6 +325,8 @@ class RoomSocketHandler extends TextWebSocketHandler {
                 code = "ROOM_ENDED";
                 closes = true;
             }
+            // The room was held by others for too long: the socket stays, and the client may send the command again.
+            case RoomBusyException busy -> code = "SERVICE_UNAVAILABLE";
             case SessionReplacedException replaced -> {
                 code = "SESSION_REPLACED";
                 closes = true;

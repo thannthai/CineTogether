@@ -119,9 +119,9 @@ Core error codes:
 - `MOVIE_NOT_FOUND`
 - `PROVIDER_UNAVAILABLE`
 - `PROGRESS_NOT_FOUND` (`404`: no saved progress for that movie; added 2026-12-13)
-- `SERVICE_UNAVAILABLE` (`503`: the database did not answer in time; the cause is never sent; added 2026-12-13)
+- `SERVICE_UNAVAILABLE` (`503`: the database did not answer in time, or the room stayed locked by others for more than 2 seconds (`app.watch-party.lock-timeout`) so the caller gave up; the cause is never sent; try again in a moment; added 2026-12-13)
 - `MEDIA_UNAVAILABLE` (`503`: no media server is set up for camera and microphone; added 2026-12-13)
-- `RATE_LIMITED`
+- `RATE_LIMITED` (`429` with `Retry-After`: the public rooms, per client address; and, per signed-in user, creating a room (10 a minute), joining a room and asking for a media token (30 a minute each, counted apart); added 2026-12-14)
 - `AUTH_FAILED` (WebSocket `AUTH` rejected)
 - `TOKEN_EXPIRED`, `UNKNOWN_MESSAGE_TYPE`, `INTERNAL_ERROR` (WebSocket only, see §3.4; added 2026-12-11)
 
@@ -1186,7 +1186,7 @@ Payload: `{"code", "message", "currentVersion"?}`. Codes used on the socket: `AU
 not received in time, a renewing token of another user), `TOKEN_EXPIRED`, `MEMBERSHIP_REQUIRED`, `ROOM_NOT_FOUND`, `ROOM_ENDED`,
 `HOST_ONLY`, `SESSION_REPLACED` (a command over a replaced connection), `STALE_PLAYBACK_VERSION`, `VALIDATION_ERROR` (a message or command
 that is not well formed or makes no sense), `INVALID_SELECTION`, `PROVIDER_UNAVAILABLE` (the movie of a `SELECT` could not be checked),
-`RATE_LIMITED`, `UNKNOWN_MESSAGE_TYPE` and `INTERNAL_ERROR`. After an error that means the
+`RATE_LIMITED`, `SERVICE_UNAVAILABLE` (the room was held by others for too long; the socket stays and the command may be sent again), `UNKNOWN_MESSAGE_TYPE` and `INTERNAL_ERROR`. After an error that means the
 connection has no seat or the room is over (`MEMBERSHIP_REQUIRED`, `ROOM_NOT_FOUND`, `ROOM_ENDED`, `SESSION_REPLACED`, `TOKEN_EXPIRED`) and after
 any failure of the first `AUTH`, the server closes the socket.
 
@@ -1206,7 +1206,8 @@ The backend must:
   it matches the membership's current `connection_id`.
 
 **Limits and closing** (settings under `app.websocket`): a message of more than 16 KB closes the connection (1009); a new connection must send
-`AUTH` within 10 seconds and at most 200 connections may wait for their `AUTH` at once; a connection may send 60 messages per 10 seconds,
+`AUTH` within 10 seconds and at most 200 connections may wait for their `AUTH` at once, at most 20 of them from one client address
+(`max-pending-per-address`; behind the proxy, the client it names), so one machine cannot use up the places of the others; a connection may send 60 messages per 10 seconds,
 the others get `RATE_LIMITED` and are not processed; the server pings every 20 seconds and takes a connection silent for 60 seconds for
 dead. A connection closed by the server for a policy reason uses code 1008; a room that ended or a member who left is closed with 1000;
 a malformed room ID in the path with 1007. The origin of the handshake must be one of `app.cors.allowed-origins` (otherwise `403`); a

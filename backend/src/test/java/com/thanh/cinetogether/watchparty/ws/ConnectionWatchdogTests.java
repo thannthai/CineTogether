@@ -33,7 +33,7 @@ class ConnectionWatchdogTests {
     private static final Instant T0 = Instant.parse("2026-12-11T10:00:00Z");
 
     // 10 s to authenticate, a ping every 20 s, silent for more than 60 s is taken for dead.
-    private final WebSocketProperties properties = new WebSocketProperties(DataSize.ofKilobytes(16), Duration.ofSeconds(10), 200,
+    private final WebSocketProperties properties = new WebSocketProperties(DataSize.ofKilobytes(16), Duration.ofSeconds(10), 200, 200,
             Duration.ofSeconds(20), Duration.ofSeconds(60), 60, Duration.ofSeconds(10), Duration.ofSeconds(1));
     private final RoomConnections connections = new RoomConnections();
     private final SocketMessenger messenger = new SocketMessenger(JsonMapper.builder().build(), Clock.fixed(T0, ZoneOffset.UTC));

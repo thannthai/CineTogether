@@ -1,21 +1,27 @@
 package com.thanh.cinetogether.watchparty.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import jakarta.persistence.EntityManager;
 
 import com.thanh.cinetogether.watchparty.domain.membership.MembershipStatus;
 import com.thanh.cinetogether.watchparty.domain.membership.RoomNormalization;
 import com.thanh.cinetogether.watchparty.domain.room.EmptyRoomClock;
 import com.thanh.cinetogether.watchparty.domain.room.EndReason;
+import com.thanh.cinetogether.watchparty.domain.room.RoomBusyException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
 import com.thanh.cinetogether.watchparty.domain.room.RoomStatus;
 import com.thanh.cinetogether.watchparty.persistence.RoomMembership;
@@ -33,28 +39,41 @@ public class RoomOperations {
     private final Clock clock;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
+    private final EntityManager entityManager;
+    private final String lockTimeout;
 
     RoomOperations(WatchRooms watchRooms, RoomMemberships memberships, RoomPolicy policy, Clock clock,
-                   ApplicationEventPublisher events, PlatformTransactionManager transactionManager) {
+                   ApplicationEventPublisher events, PlatformTransactionManager transactionManager, EntityManager entityManager,
+                   @Value("${app.watch-party.lock-timeout:2s}") Duration lockTimeout) {
         this.watchRooms = watchRooms;
         this.memberships = memberships;
         this.policy = policy;
         this.clock = clock;
         this.events = events;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.entityManager = entityManager;
+        this.lockTimeout = lockTimeout.toMillis() + "ms";
     }
 
     public <T> RoomOutcome<T> run(UUID roomId, RoomAction<T> action) {
         // What the frame itself found out (a reservation that ran out, a new Host, a room that ended on its deadline) is told to the
         // people connected only once the transaction has committed: if it rolls back, nothing happened and nothing is told.
         List<RoomEvent> happened = new ArrayList<>();
-        RoomOutcome<T> outcome = transaction.execute(status -> runLocked(roomId, action, happened));
+        RoomOutcome<T> outcome;
+        try {
+            outcome = transaction.execute(status -> runLocked(roomId, action, happened));
+        } catch (PessimisticLockingFailureException e) {
+            // The row stayed locked past the limit: the caller gives up instead of holding one of the few database connections for long.
+            throw new RoomBusyException();
+        }
         happened.forEach(events::publishEvent);
         return outcome;
     }
 
     // Runs inside the transaction. A refusal is returned, never thrown: an exception would roll the transaction back.
     private <T> RoomOutcome<T> runLocked(UUID roomId, RoomAction<T> action, List<RoomEvent> happened) {
+        // Waiting for the room's row is limited (for this transaction only), so one busy room cannot hold the whole small pool of connections.
+        entityManager.createNativeQuery("select set_config('lock_timeout', :limit, true)").setParameter("limit", lockTimeout).getSingleResult();
         Optional<WatchRoom> locked = watchRooms.findByIdForUpdate(roomId);
         if (locked.isEmpty()) {
             return new RoomOutcome.NotFound<>();

@@ -69,6 +69,9 @@ tasks.withType<Test> {
     systemProperty("app.rate-limit.public-rooms.max-requests", "100000")
     // The background jobs of the rooms stay off in tests, so they do not change rooms under a test's feet; each test that needs one
     // turns it on itself, or calls it directly.
+    // The limits per user on creating, joining and the media token are set out of reach too; RoomsRateLimitTests sets its own small ones.
+    systemProperty("app.rate-limit.rooms.create.max-requests", "100000")
+    systemProperty("app.rate-limit.rooms.entry.max-requests", "100000")
     systemProperty("app.watch-party.sweeper.enabled", "false")
     systemProperty("app.watch-party.chat-cleanup.enabled", "false")
     // A fixed media server setting, so a developer's backend/.env (which holds the real keys) never reaches a test. The address is never contacted.

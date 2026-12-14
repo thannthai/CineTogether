@@ -22,10 +22,24 @@ class RoomConnections {
     private final ConcurrentHashMap<UUID, ConnectionSession> byConnection = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Set<ConnectionSession>> byRoom = new ConcurrentHashMap<>();
 
-    // A new socket that has not authenticated yet. Refused (false) when too many are already waiting for their AUTH.
-    synchronized boolean addPending(ConnectionSession session, int maxPending) {
-        long waiting = bySocket.values().stream().filter(candidate -> !candidate.authenticated()).count();
-        if (waiting >= maxPending) {
+    boolean addPending(ConnectionSession session, int maxPending) {
+        return addPending(session, maxPending, Integer.MAX_VALUE);
+    }
+
+    // A new socket that has not authenticated yet. Refused (false) when too many are already waiting for their AUTH, in all or from the same
+    // address: one address cannot use up the places of everybody else.
+    synchronized boolean addPending(ConnectionSession session, int maxPending, int maxPendingPerAddress) {
+        long waiting = 0;
+        long waitingFromThisAddress = 0;
+        for (ConnectionSession candidate : bySocket.values()) {
+            if (!candidate.authenticated()) {
+                waiting++;
+                if (candidate.remoteAddress().equals(session.remoteAddress())) {
+                    waitingFromThisAddress++;
+                }
+            }
+        }
+        if (waiting >= maxPending || waitingFromThisAddress >= maxPendingPerAddress) {
             return false;
         }
         bySocket.put(session.socketId(), session);

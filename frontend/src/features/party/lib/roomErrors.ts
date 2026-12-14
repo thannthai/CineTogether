@@ -8,6 +8,7 @@ const TEXT: Record<string, string> = {
   STALE_PLAYBACK_VERSION: 'Phòng vừa thay đổi. Hãy thử lại.',
   NOT_CONNECTED: 'Đang mất kết nối. Hãy thử lại khi kết nối trở lại.',
   CONNECTION_LOST: 'Kết nối bị gián đoạn. Hãy thử lại.',
+  SERVICE_UNAVAILABLE: 'Phòng đang bận. Hãy thử lại sau một chút.',
   TIMEOUT: 'Máy chủ không phản hồi. Hãy thử lại.',
 }
 

@@ -7,6 +7,7 @@ describe('commandErrorMessage', () => {
     expect(commandErrorMessage(new RoomCommandError('HOST_ONLY'))).toContain('Host')
     expect(commandErrorMessage(new RoomCommandError('RATE_LIMITED'))).toContain('quá nhanh')
     expect(commandErrorMessage(new RoomCommandError('NOT_CONNECTED'))).toContain('mất kết nối')
+    expect(commandErrorMessage(new RoomCommandError('SERVICE_UNAVAILABLE'))).toContain('bận')
   })
   it('has a general text for anything else', () => {
     expect(commandErrorMessage(new RoomCommandError('SOMETHING_NEW'))).toBe('Đã có lỗi xảy ra. Vui lòng thử lại.')

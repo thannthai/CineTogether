@@ -1,5 +1,6 @@
 package com.thanh.cinetogether.watchparty.ws;
 
+import java.net.InetSocketAddress;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,6 +16,8 @@ final class ConnectionSession {
     private final WebSocketSession socket;
     private final UUID roomId;
     private final Instant openedAt;
+    // Where the connection comes from (behind the proxy, the client it names), to limit how many sockets one address may keep waiting.
+    private final String remoteAddress;
 
     private volatile UUID userId;
     private volatile UUID connectionId;
@@ -31,8 +34,18 @@ final class ConnectionSession {
         this.socket = socket;
         this.roomId = roomId;
         this.openedAt = openedAt;
+        this.remoteAddress = addressOf(socket);
         this.lastSeen = openedAt;
         this.lastPingAt = openedAt;
+    }
+
+    private static String addressOf(WebSocketSession socket) {
+        InetSocketAddress address = socket.getRemoteAddress();
+        return address == null || address.getAddress() == null ? "unknown" : address.getAddress().getHostAddress();
+    }
+
+    String remoteAddress() {
+        return remoteAddress;
     }
 
     WebSocketSession socket() {

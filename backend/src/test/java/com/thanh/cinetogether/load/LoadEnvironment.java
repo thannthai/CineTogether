@@ -148,6 +148,10 @@ final class LoadEnvironment {
         command.add("--spring.datasource.hikari.maximum-pool-size=" + System.getProperty("load.pool", "5"));
         command.add("--management.endpoints.web.exposure.include=health,metrics");
         command.add("--app.rate-limit.public-rooms.max-requests=1000000");
+        // Every load client is one address and a few users make many calls: the limits per address and per user are not what is measured here.
+        command.add("--app.websocket.max-pending-per-address=1000000");
+        command.add("--app.rate-limit.rooms.create.max-requests=1000000");
+        command.add("--app.rate-limit.rooms.entry.max-requests=1000000");
         command.add("--app.catalog.kkphim.base-url=http://localhost:" + provider.getAddress().getPort());
         command.add("--logging.level.root=WARN");
         command.add("--logging.level.com.thanh.cinetogether=INFO");

@@ -477,6 +477,13 @@ member CONNECTED until a restart; no limit per address on the sockets waiting fo
 join and media-token. Load: the Java load tests cover correctness and relative capacity; the gaps are the real environment (Render free 0.1 CPU, Supabase round trip, a real token, a restart with rooms open), to be measured by running the image with `--cpus=0.1 --memory=512m`
 and by a small smoke run against the deployed site; local numbers (p95 10 ms, 3.7 s to reconnect) are not valid for production.
 
+Audit item 1, limits against overload (2026-12-14; backend `./gradlew test` run before the commit, frontend `npm test` and lint clean): (a) at most 20 sockets from one client address may wait for their `AUTH` at once
+(`app.websocket.max-pending-per-address`; the 200 in all stays), counted by `RoomConnections.addPending`; (b) a caller waits at most 2 seconds for a room that others hold (`SET LOCAL lock_timeout` through `set_config` in the room frame,
+`app.watch-party.lock-timeout`), then gets `RoomBusyException`: 503 `SERVICE_UNAVAILABLE` over HTTP and the socket error `SERVICE_UNAVAILABLE` (the socket stays) over WebSocket, so one busy room cannot hold the whole pool of 5;
+(c) a limit per signed-in user on creating a room (10 a minute) and on joining one and asking for a media token (30 a minute each, counted apart): 429 `RATE_LIMITED` (`UserRateLimitInterceptor`, in memory, one instance). Tests written
+first and seen failing (`RoomConnectionsPendingTests`, `RoomSocketPendingPerAddressTests`, `RoomOperationsLockTimeoutTests`, `RoomsRateLimitTests`); breaking each (per-address check, the lock timeout, its translation, the join limit) turned a test
+red. The tests and the load tests set the limits out of reach (`build.gradle.kts`, `LoadEnvironment`). Not done from the audit: the old-instance overlap on deploy, the zombie CONNECTED after a failed `detach`, and the sizes for 512 MB.
+
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still
 show; the theme cover cards pick a recently updated movie of this year, not the best known one.

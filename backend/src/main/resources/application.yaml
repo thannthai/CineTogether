@@ -54,12 +54,16 @@ app:
     max-message-size: 16KB      # a bigger message closes the connection
     auth-timeout: 10s           # a new connection must send AUTH within this time
     max-pending: 200            # connections waiting for their AUTH at once
+    max-pending-per-address: 20 # of those, from one client address (behind the proxy, the client it names)
     ping-interval: 20s
     idle-timeout: 60s           # silent for this long (no message, no pong): taken for dead
     max-messages: 60            # messages one connection may send per window
     message-window: 10s
     watchdog-interval: 1s
   watch-party:
+    # How long a caller waits for a room that others hold (its row is locked) before answering "busy" (503); shorter than the 5 s a request waits for
+    # a database connection, so one busy room cannot keep the whole small pool stuck.
+    lock-timeout: 2s
     # Looks for rooms and reservations that ran out of time (watch-party.md §7.4); the first values, tuned by testing.
     sweeper:
       enabled: true
@@ -83,6 +87,14 @@ app:
     # list and the preview; above it the answer is 429 RATE_LIMITED. In memory: right for one instance.
     public-rooms:
       max-requests: 60
+      window: 1m
+    # Per signed-in user, on the calls that make rooms and seats (a 429 above them): creating a room, and joining one or asking for a media token
+    # (counted apart). Far above what a person does.
+    rooms:
+      create:
+        max-requests: 10
+      entry:
+        max-requests: 30
       window: 1m
   catalog:
     kkphim:

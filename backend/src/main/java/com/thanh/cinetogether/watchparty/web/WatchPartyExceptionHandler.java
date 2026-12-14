@@ -17,6 +17,7 @@ import com.thanh.cinetogether.watchparty.domain.room.InvalidPagingException;
 import com.thanh.cinetogether.watchparty.domain.room.InvalidTargetException;
 import com.thanh.cinetogether.watchparty.domain.room.MediaUnavailableException;
 import com.thanh.cinetogether.watchparty.domain.room.MembershipRequiredException;
+import com.thanh.cinetogether.watchparty.domain.room.RoomBusyException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomFullException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomNotFoundException;
@@ -62,6 +63,12 @@ class WatchPartyExceptionHandler {
     @ExceptionHandler(InvalidTargetException.class)
     ProblemDetail invalidTarget(InvalidTargetException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage(), "INVALID_TARGET");
+    }
+
+    // A room held for too long by others: the same answer as a database that does not answer in time (the caller retries in a moment).
+    @ExceptionHandler(RoomBusyException.class)
+    ProblemDetail roomBusy(RoomBusyException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), "SERVICE_UNAVAILABLE");
     }
 
     @ExceptionHandler(MediaUnavailableException.class)

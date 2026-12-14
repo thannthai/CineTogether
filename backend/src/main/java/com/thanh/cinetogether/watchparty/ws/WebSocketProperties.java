@@ -13,6 +13,8 @@ import org.springframework.util.unit.DataSize;
  * @param maxMessageSize   the biggest message a client may send; a bigger one closes the connection
  * @param authTimeout      how long a new connection may stay without sending AUTH
  * @param maxPending       how many connections may wait for their AUTH at once, so unauthenticated sockets cannot pile up
+
+ * @param maxPendingPerAddress how many of those may come from one client address, so one machine cannot use up the places of the others
  * @param pingInterval     how often the server pings an idle connection to see whether it is alive
  * @param idleTimeout      how long a connection may be silent (no message, no pong) before it is taken for dead
  * @param maxMessages      how many messages one connection may send in one {@code messageWindow}
@@ -24,6 +26,7 @@ public record WebSocketProperties(
         @DefaultValue("16KB") DataSize maxMessageSize,
         @DefaultValue("10s") Duration authTimeout,
         @DefaultValue("200") int maxPending,
+        @DefaultValue("20") int maxPendingPerAddress,
         @DefaultValue("20s") Duration pingInterval,
         @DefaultValue("60s") Duration idleTimeout,
         @DefaultValue("60") int maxMessages,
