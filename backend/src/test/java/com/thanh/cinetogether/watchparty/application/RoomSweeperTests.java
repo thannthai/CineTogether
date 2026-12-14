@@ -97,6 +97,8 @@ class RoomSweeperTests {
         assertThat(roomRow(roomId)).containsEntry("status", "ACTIVE").containsEntry("host_user_id", host);
         assertThat(applicationEvents.stream(RoomEvent.RoomChanged.class).map(RoomEvent.RoomChanged::reason))
                 .containsExactly(RoomEvent.Reason.MEMBER_EXPIRED);
+        // Who lost the seat is told too, so the call of the room can let them go.
+        assertThat(applicationEvents.stream(RoomEvent.MemberExpired.class)).containsExactly(new RoomEvent.MemberExpired(roomId, guest));
     }
 
     // The case that matters most: people who only watch touch nothing, so without the sweeper nobody would be told the Host is gone.

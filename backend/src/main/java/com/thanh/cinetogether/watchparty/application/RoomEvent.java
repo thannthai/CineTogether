@@ -48,6 +48,10 @@ public sealed interface RoomEvent {
     record ChatPosted(UUID roomId, ChatMessage message) implements RoomEvent {
     }
 
+    /** A member's reservation ran out, so they no longer hold a seat: their place in the room's call (if they kept one) must go too. */
+    record MemberExpired(UUID roomId, UUID userId) implements RoomEvent {
+    }
+
     /** The room is over: every connection to it is told and closed. */
     record RoomEnded(UUID roomId, EndReason reason) implements RoomEvent {
     }

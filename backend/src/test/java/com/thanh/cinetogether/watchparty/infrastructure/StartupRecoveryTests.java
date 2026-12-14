@@ -1,6 +1,7 @@
 package com.thanh.cinetogether.watchparty.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
 
 import java.sql.Timestamp;
@@ -15,9 +16,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import com.thanh.cinetogether.TestcontainersConfiguration;
 import com.thanh.cinetogether.watchparty.RoomFixtures;
+import com.thanh.cinetogether.watchparty.domain.playback.PlaybackState;
+import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
 
 // Startup recovery (docs/design/watch-party.md §3): connections live only in memory, so after a restart no member can really be connected.
 @Import(TestcontainersConfiguration.class)
@@ -26,6 +30,9 @@ class StartupRecoveryTests {
 
     @Autowired
     private StartupRecovery recovery;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private JdbcClient jdbc;
@@ -151,6 +158,33 @@ class StartupRecoveryTests {
         assertThat((Long) row.get("position_ms")).isBetween(14_500L, 17_000L);
         // What was already paused is not touched.
         assertThat(jdbc.sql("SELECT version FROM room_playback_states WHERE room_id = :id").param("id", pausedRoom).query(Long.class).single()).isEqualTo(2L);
+    }
+
+    // A position stored before the limit on SEEK existed must not stop the application from starting: the addition used to overflow the column.
+    @Test
+    void aPlaybackWithAnOutOfRangePositionStillRecovers() {
+        UUID host = fixtures.user("Minh");
+        UUID roomId = fixtures.room("PRIVATE", host).selection("kkphim", "movie-1", "ep-1").playback("PLAYING", Long.MAX_VALUE - 5, 3, "10 seconds").insert();
+        fixtures.connectedMember(roomId, host, UUID.randomUUID());
+
+        assertThat(recovery.recover()).isEqualTo(1);
+
+        Map<String, Object> row = jdbc.sql("SELECT status, position_ms FROM room_playback_states WHERE room_id = :id").param("id", roomId).query().singleRow();
+        assertThat(row).containsEntry("status", "PAUSED");
+        assertThat((Long) row.get("position_ms")).isEqualTo(PlaybackState.MAX_POSITION_MS);
+    }
+
+    // The recovery is a repair, not a condition for starting: if it fails, the application still starts and says so in the log.
+    @Test
+    void aFailureOfTheRecoveryDoesNotStopTheApplication() {
+        StartupRecovery broken = new StartupRecovery(jdbc, RoomPolicy.standard(), transactionManager) {
+            @Override
+            public int recover() {
+                throw new IllegalStateException("boom");
+            }
+        };
+
+        assertThatCode(broken::afterSingletonsInstantiated).doesNotThrowAnyException();
     }
 
 }

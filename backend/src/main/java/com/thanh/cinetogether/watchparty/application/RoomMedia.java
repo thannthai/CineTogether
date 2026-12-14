@@ -6,17 +6,16 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.thanh.cinetogether.identity.DisplayNameLookup;
-import com.thanh.cinetogether.watchparty.domain.membership.MembershipRules;
+import com.thanh.cinetogether.watchparty.domain.membership.MembershipStatus;
 import com.thanh.cinetogether.watchparty.domain.room.MediaUnavailableException;
 import com.thanh.cinetogether.watchparty.domain.room.MembershipRequiredException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomEndedException;
 import com.thanh.cinetogether.watchparty.domain.room.RoomNotFoundException;
-import com.thanh.cinetogether.watchparty.persistence.RoomMembership;
 import com.thanh.cinetogether.watchparty.persistence.RoomMemberships;
 
 /**
- * Camera and microphone of a room (FR-MEDIA-01 to FR-MEDIA-04). Only the right to join the call is decided here: a person who holds a
- * seat in an active room gets a token; the media itself never passes through this application.
+ * Camera and microphone of a room (FR-MEDIA-01 to FR-MEDIA-04). Only the right to join the call is decided here: a member who is connected
+ * to an active room gets a token; the media itself never passes through this application.
  */
 @Service
 public class RoomMedia {
@@ -41,8 +40,9 @@ public class RoomMedia {
         }
         RoomOutcome<UUID> outcome = operations.run(roomId, (room, now) -> {
             memberships.findByRoomIdAndUserId(room.getId(), userId)
-                    .map(RoomMembership::toState)
-                    .filter(member -> MembershipRules.occupiesSlot(member.status(), member.reconnectDeadlineAt(), now))
+                    // Connected, not merely holding a seat: a person who only joined over REST (or lost their connection) is not yet in the room,
+                    // and a reservation that runs out later would leave them in the call with no seat.
+                    .filter(member -> member.getStatus() == MembershipStatus.CONNECTED)
                     .orElseThrow(MembershipRequiredException::new);
             return room.getId();
         });

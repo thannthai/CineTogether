@@ -726,7 +726,7 @@ No body. Response `200`:
 
 Camera and microphone (FR-MEDIA-01 to FR-MEDIA-04) go through a media server (LiveKit, an SFU); this application only decides who may join the call
 of a room and never carries or stores media. The call is named after the room id and a person in it after their user id (the same ids the snapshot
-shows to members). The caller is the token's subject. A caller who holds a seat in the room (connected, or reserved and within the deadline) gets
+shows to members). The caller is the token's subject. A caller who is **connected** to the room (has authenticated its WebSocket) gets
 a token; a stranger, someone who left or was removed gets `403 MEMBERSHIP_REQUIRED`; an unknown room is `404 ROOM_NOT_FOUND`; an ended or
 expired room is `410 ROOM_ENDED`; without a media server set up (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) it is `503 MEDIA_UNAVAILABLE`
 and the room works without a call.
@@ -736,8 +736,9 @@ publishing `camera` and `microphone` only (no screen share, no data messages). J
 microphone on by its own action. Joining again with the same identity replaces the older connection. After the commit of a kick, a leave or the end of
 a room, the application asks the media server to remove that person, or to close the room's call (best effort, on its own thread, outside any
 transaction); a removed person's token, if still unexpired, is refused a new token by this endpoint but is otherwise valid for its remaining
-seconds. Known limit: a member whose reservation merely lapsed (no kick, no leave) is not removed from an ongoing call until they disconnect
-or the room ends; the browser leaves the call when it loses the room.
+seconds. A member whose reservation lapses (no kick, no leave) is taken out of the call as well (`MemberExpired`). A member who only holds a
+reserved seat (joined over REST, not connected yet) gets `403 MEMBERSHIP_REQUIRED`: the client asks for the token only after its WebSocket
+has delivered the room snapshot.
 
 All room mutations must validate the current room state and permissions on the server.
 
@@ -985,7 +986,7 @@ Supported actions:
 | `SELECT` | `selection`   | Change movie/episode, pause at zero |
 | `PLAY`   | None          | Resume shared playback              |
 | `PAUSE`  | None          | Pause at authoritative position     |
-| `SEEK`   | `positionMs`  | Change shared playback position     |
+| `SEEK`   | `positionMs`  | Change shared playback position (`0` to `86400000`, 24 hours; anything else is refused with `VALIDATION_ERROR`) |
 
 Every command includes `expectedVersion`.
 

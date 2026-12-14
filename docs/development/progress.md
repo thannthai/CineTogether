@@ -454,7 +454,7 @@ but cannot prove it); the first deploy applies `V3` and `V4` to the Supabase dat
 Phase 7, camera and microphone (2026-12-13, scope change approved by the user; backend `./gradlew test` 953 pass, frontend `npm test` 272, lint and build clean; the steps are in
 `watch-party-plan.md`). Decision: LiveKit Cloud (an SFU, EU Frankfurt project) instead of a WebRTC mesh: one upload per person, TURN included, no signalling of our own. The user created the
 project and put `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in `backend/.env` (an admin call with those keys answered 200 from the real server). Backend: `POST /api/v1/rooms/{roomId}/media-token`
-(`RoomMedia` in the room frame; a seat holder of an active room gets `{url, token}`, else 403/404/410, 503 `MEDIA_UNAVAILABLE` when not set up); `LiveKitMediaProvider` signs the token locally (2 minutes, one room,
+(`RoomMedia` in the room frame; a member connected to an active room gets `{url, token}`, else 403/404/410, 503 `MEDIA_UNAVAILABLE` when not set up); `LiveKitMediaProvider` signs the token locally (2 minutes, one room,
 `camera` and `microphone` only, no data); `MediaCleanup` asks LiveKit to remove a person who left or was kicked and to close the call of an ended room (after the commit, own thread). Contract in `api.md` §2.3 I,
 `requirements.md` FR-MEDIA-01 to 04. Tests: provider (claims, signature, expiry, admin calls against a local fake server), who gets a token, the endpoint, the cleanup (unit and wired through real kick, leave and end);
 breaking the seat check, the removal on kick, or allowing screen share each turned tests red, and a test caught that the SDK counts `ttl` in milliseconds. Frontend: `useRoomMedia` (joins the call when the room opens, turns
@@ -467,6 +467,15 @@ No speed in a room (2026-12-14, frontend `npm test` 272, lint and build clean): 
 (`usePlayerState(…, inRoom)`, `PlayerControls inRoom`). The room's position runs at 1x for everybody, so a video at another speed drifted from it and was pulled back every second; the speed saved for Watch Alone is neither used
 nor overwritten in a room. Not checked by eye yet. Sync check of the same day: the `[room-sync]` log of two real windows (12 commands) showed drift of at most 0.2 s on every command and no seek, so the "viewer a second or two behind"
 seen earlier was not reproduced; it may have come from the Firefox window (its WebRTC kept failing ICE and hopping between LiveKit regions). If it comes back, test two Chrome windows for a few minutes with `debug-room-sync` on.
+
+Audit fixes (2026-12-14, after an audit by an Opus agent of all the Watch Party cases; its full list of findings and the load-test advice are below in this section's notes): (1) a SEEK is limited to 24 hours (`PlaybackState.MAX_POSITION_MS`,
+`VALIDATION_ERROR` above it) and the expected position can no longer overflow; before, one signed-in user could send a huge position and, after the next restart, `StartupRecovery` failed with `bigint out of range` at every start. The recovery SQL clamps the
+position and a failed recovery is logged instead of stopping the application. (2) A media token needs a CONNECTED member (before, a reserved seat was enough, so a person could join a public room over REST, get a token, and stay in the call
+after the 30 second reservation ran out); a reservation that runs out now sends `MemberExpired`, and `MediaCleanup` takes the person out of the call. Tests written first and seen failing; breaking each of the four changes turned a test red.
+Not fixed yet, from the same audit (in order): `StartupRecovery` would disconnect the members of a still running old instance if Render overlaps two instances while deploying (to check on Render); a `detach` that fails while the database hiccups leaves a
+member CONNECTED until a restart; no limit per address on the sockets waiting for `AUTH` (200 in all); one busy room can hold the whole pool of 5 (no `lock_timeout`); memory settings for 512 MB (`MaxRAMPercentage=70`) not measured on the real size; no rate limit on create,
+join and media-token. Load: the Java load tests cover correctness and relative capacity; the gaps are the real environment (Render free 0.1 CPU, Supabase round trip, a real token, a restart with rooms open), to be measured by running the image with `--cpus=0.1 --memory=512m`
+and by a small smoke run against the deployed site; local numbers (p95 10 ms, 3.7 s to reconnect) are not valid for production.
 
 Known concerns: the home page now makes about 4 provider calls (the provider answered HTTP 429 once when called many times
 in a row); the trailer embed depends on YouTube allowing embedding, and its centre pause and previous/next buttons still

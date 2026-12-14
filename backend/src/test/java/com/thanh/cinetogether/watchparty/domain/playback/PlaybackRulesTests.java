@@ -35,6 +35,16 @@ class PlaybackRulesTests {
         assertThat(paused(5_000, 1).expectedPositionMs(T0.plusSeconds(30))).isEqualTo(5_000);
     }
 
+    // Data that is already out of range (stored before the limit existed) must not overflow into a negative position as time goes by.
+    @Test
+    void theExpectedPositionNeverOverflowsOrPassesTheLimit() {
+        long limit = PlaybackState.MAX_POSITION_MS;
+
+        assertThat(playing(Long.MAX_VALUE - 10, 1).expectedPositionMs(T0.plusSeconds(30))).isEqualTo(limit);
+        assertThat(playing(limit, 1).expectedPositionMs(T0.plusSeconds(30))).isEqualTo(limit);
+        assertThat(playing(5_000, 1).expectedPositionMs(T0.plusSeconds(30))).isEqualTo(35_000);
+    }
+
     @Test
     void aPlayingPlaybackMovesOnWithTheClock() {
         assertThat(playing(5_000, 1).expectedPositionMs(T0.plusSeconds(30))).isEqualTo(35_000);
@@ -107,6 +117,19 @@ class PlaybackRulesTests {
                 .isInstanceOf(InvalidPlaybackCommandException.class);
         assertThatThrownBy(() -> PlaybackRules.apply(paused(0, 1), new PlaybackCommand(Action.SEEK, 1, null, -1L), T0))
                 .isInstanceOf(InvalidPlaybackCommandException.class);
+    }
+
+    // A position nobody can reach in a movie: a client that sends it is wrong or hostile, and a huge value would overflow the position as
+    // time passes (the database column is a signed 64 bit number).
+    @Test
+    void seekPastTheLimitIsRefusedAndTheLimitItselfIsAllowed() {
+        long limit = PlaybackState.MAX_POSITION_MS;
+
+        assertThat(PlaybackRules.apply(paused(0, 1), new PlaybackCommand(Action.SEEK, 1, null, limit), T0).positionMs()).isEqualTo(limit);
+        for (long tooFar : new long[] {limit + 1, Long.MAX_VALUE - 1_000, Long.MAX_VALUE}) {
+            assertThatThrownBy(() -> PlaybackRules.apply(paused(0, 1), new PlaybackCommand(Action.SEEK, 1, null, tooFar), T0))
+                    .isInstanceOf(InvalidPlaybackCommandException.class);
+        }
     }
 
     @Test

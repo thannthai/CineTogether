@@ -70,6 +70,14 @@ class MediaCleanupTests {
         assertThat(calls).containsExactly("remove " + room + " " + user);
     }
 
+    // A reservation that ran out: the person is no longer in the room, so they must not stay in its call.
+    @Test
+    void aMemberWhoseReservationRanOutIsTakenOutOfTheCall() {
+        cleanup.on(new RoomEvent.MemberExpired(room, user));
+
+        assertThat(calls).containsExactly("remove " + room + " " + user);
+    }
+
     @Test
     void aRoomThatEndedHasItsCallClosed() {
         cleanup.on(new RoomEvent.RoomEnded(room, EndReason.HOST_ENDED));

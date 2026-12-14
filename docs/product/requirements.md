@@ -196,7 +196,8 @@ Added 2026-12-13 at the user's request. The media itself is carried by a media s
 
 - **FR-MEDIA-01:** A participant who holds a seat in an active room can join the call of that room. Joining the call turns nothing on: the
   camera and the microphone are turned on, and off, only by the participant's own action, and each participant sees who has them on.
-- **FR-MEDIA-02:** Only a participant who holds a seat in an active room can get access to its call. A participant who leaves or is removed by the
+- **FR-MEDIA-02:** Only a participant who holds a seat in an active room and is connected to it can get access to its call. A reservation that
+  runs out takes the participant out of the call. A participant who leaves or is removed by the
   Host is taken out of the call, and the call is closed when the room ends. Access tokens are short-lived and made for one person and one room.
 - **FR-MEDIA-03:** Only the camera and the microphone can be sent: screen sharing is not allowed, and the call carries no chat or data of its own.
   The application stores no media and no media state.

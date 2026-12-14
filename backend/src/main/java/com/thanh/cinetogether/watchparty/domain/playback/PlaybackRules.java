@@ -34,6 +34,9 @@ public final class PlaybackRules {
                 if (command.positionMs() == null || command.positionMs() < 0) {
                     throw new InvalidPlaybackCommandException("SEEK needs a position of zero or more.");
                 }
+                if (command.positionMs() > PlaybackState.MAX_POSITION_MS) {
+                    throw new InvalidPlaybackCommandException("SEEK position is too far.");
+                }
                 yield new PlaybackState(current.selection(), current.status(), command.positionMs(), now, version);
             }
         };

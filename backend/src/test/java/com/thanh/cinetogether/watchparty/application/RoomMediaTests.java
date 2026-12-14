@@ -49,15 +49,17 @@ class RoomMediaTests {
         assertThat(payload).contains("\"sub\":\"" + host + "\"").contains("\"room\":\"" + roomId + "\"").contains("\"name\":\"Minh\"");
     }
 
+    // A seat that is only reserved (joined over REST, not yet connected, or connection lost) is not a place in the call: whoever only holds
+    // a reservation could otherwise watch and listen without ever being in the room, and stay after the reservation ran out.
     @Test
-    void aMemberWhoseSeatIsReservedAndWithinItsDeadlineGetsAToken() {
+    void aMemberWhoOnlyHoldsAReservedSeatGetsNoToken() {
         UUID host = fixtures.user("Minh");
         UUID guest = fixtures.user("Lan");
-        UUID roomId = fixtures.room("PRIVATE", host).insert();
+        UUID roomId = fixtures.room("PUBLIC", host).insert();
         fixtures.connectedMember(roomId, host, UUID.randomUUID());
         fixtures.member(roomId, guest, "DISCONNECTED", "20 seconds");
 
-        assertThat(roomMedia.join(guest, roomId).token()).isNotBlank();
+        assertThatThrownBy(() -> roomMedia.join(guest, roomId)).isInstanceOf(MembershipRequiredException.class);
     }
 
     @Test

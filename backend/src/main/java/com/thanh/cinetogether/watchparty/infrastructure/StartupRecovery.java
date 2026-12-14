@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.thanh.cinetogether.watchparty.domain.playback.PlaybackState;
 import com.thanh.cinetogether.watchparty.domain.room.RoomPolicy;
 
 /**
@@ -35,9 +36,15 @@ public class StartupRecovery implements SmartInitializingSingleton {
     // Runs once all beans exist (the database is migrated) and before the web server starts taking connections.
     @Override
     public void afterSingletonsInstantiated() {
-        int members = recover();
-        if (members > 0) {
-            log.info("Startup recovery: {} members who were connected are now waiting to reconnect.", members);
+        // A repair, not a condition for starting: if it fails the application still starts (a room that cannot be repaired is better than no
+        // application at all, which would fail the same way at every restart), and the failure is in the log to be looked at.
+        try {
+            int members = recover();
+            if (members > 0) {
+                log.info("Startup recovery: {} members who were connected are now waiting to reconnect.", members);
+            }
+        } catch (RuntimeException e) {
+            log.error("Startup recovery failed; members who were connected may stay so until they reconnect or the room ends.", e);
         }
     }
 
@@ -65,12 +72,13 @@ public class StartupRecovery implements SmartInitializingSingleton {
             jdbc.sql("""
                             UPDATE room_playback_states p
                                SET status = 'PAUSED',
-                                   position_ms = p.position_ms + GREATEST(0, (extract(epoch FROM (now() - p.reference_at)) * 1000)::bigint),
+                                   position_ms = LEAST(:maxPosition, LEAST(p.position_ms, :maxPosition)
+                                           + LEAST(:maxPosition, GREATEST(0, (extract(epoch FROM (now() - p.reference_at)) * 1000)::bigint))),
                                    reference_at = now(), version = p.version + 1
                               FROM watch_rooms r
                              WHERE r.id = p.room_id AND r.status = 'ACTIVE' AND p.status = 'PLAYING'
                             """)
-                    .update();
+                    .param("maxPosition", PlaybackState.MAX_POSITION_MS).update();
             return converted;
         });
         return members == null ? 0 : members;

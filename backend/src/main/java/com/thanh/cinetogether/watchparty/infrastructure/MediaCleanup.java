@@ -43,6 +43,12 @@ class MediaCleanup {
         worker.execute(() -> media.removeParticipant(event.roomId(), event.userId()));
     }
 
+    // A seat that ran out: whoever still sits in the call without it is sent out.
+    @EventListener
+    void on(RoomEvent.MemberExpired event) {
+        worker.execute(() -> media.removeParticipant(event.roomId(), event.userId()));
+    }
+
     @EventListener
     void on(RoomEvent.RoomEnded event) {
         worker.execute(() -> media.closeRoom(event.roomId()));

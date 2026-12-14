@@ -94,6 +94,7 @@ public class RoomOperations {
         for (RoomMembership member : members) {
             if (normalization.expiredMembershipIds().contains(member.getId())) {
                 member.expire(now);
+                happened.add(new RoomEvent.MemberExpired(room.getId(), member.getUserId()));
             }
         }
         if (!normalization.expiredMembershipIds().isEmpty()) {
